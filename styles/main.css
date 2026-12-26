@@ -686,6 +686,10 @@ body.cc-split-active .cc-chart-grid {
   grid-template-columns: 1fr;
 }
 
+body.cc-split-active .cc-first-tip {
+  display: none !important;
+}
+
 /* Desktop Sidebar Offset — sit cleanly BELOW top header & keep canvas fully clear */
 @media (min-width: 1100px) and (min-height: 600px) {
   #controlSidebar.gg-aurora-sidebar {
@@ -762,6 +766,9 @@ body.cc-split-active .cc-chart-grid {
 
 /* Mobile Portrait (< 1100px): Fixed Bottom Tab Bar */
 @media (max-width: 1099px) {
+  .cc-charts-panel {
+    padding-bottom: 96px;
+  }
   .gg-tab-label-desktop {
     display: none;
   }
@@ -782,11 +789,20 @@ body.cc-split-active .cc-chart-grid {
   }
   .cc-stage-top {
     flex-wrap: nowrap;
+    overflow-x: hidden;
+    gap: 6px;
+  }
+  #ccSubViewBar {
+    min-width: 0;
+    flex: 1 1 auto;
     overflow-x: auto;
     scrollbar-width: none;
   }
-  .cc-stage-top::-webkit-scrollbar {
+  #ccSubViewBar::-webkit-scrollbar {
     display: none;
+  }
+  .cc-stage-top > .cc-toolbar-pill:last-child {
+    flex-shrink: 0;
   }
   .cc-dock-wrap {
     bottom: 72px;
@@ -816,6 +832,12 @@ body.cc-split-active .cc-chart-grid {
     padding: 5px 2px;
     font-size: 0.65rem;
     min-height: 44px;
+  }
+}
+
+@media (max-width: 640px) {
+  .cc-first-tip {
+    display: none !important;
   }
 }
 
@@ -871,7 +893,7 @@ body.cc-split-active .cc-chart-grid {
   transform: translateX(-50%);
   bottom: 122px;
   width: min(calc(100% - 20px), 420px);
-  z-index: 24;
+  z-index: 26;
   pointer-events: auto;
 }
 .cc-quick-wrap[hidden] { display: none !important; }

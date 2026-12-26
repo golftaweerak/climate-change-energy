@@ -106,7 +106,7 @@ function drawMilankovitchChart(canvas, state, isDark) {
     });
     ctx.stroke();
     ctx.fillStyle = ink; ctx.font = '500 10px Sarabun, sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText('แท่งน้ำแข็ง 0–800 พันปีก่อน: CO₂ (เขียว) vs ΔT (ส้ม)', w / 2, h - 10);
+    ctx.fillText(w < 420 ? '0–800 พันปี: CO₂ (เขียว) vs ΔT (ส้ม)' : 'แท่งน้ำแข็ง 0–800 พันปีก่อน: CO₂ (เขียว) vs ΔT (ส้ม)', w / 2, h - 10);
     return;
   }
 
@@ -133,9 +133,14 @@ function drawMilankovitchChart(canvas, state, isDark) {
     return;
   }
 
-  const minV = 420; const maxV = 545;
+  const vals = series.map((d) => d.insolation65N);
+  const rawMin = Math.min(420, ...vals);
+  const rawMax = Math.max(545, ...vals);
+  const rawSpan = Math.max(40, rawMax - rawMin);
+  const minV = Math.floor(rawMin - rawSpan * 0.05);
+  const maxV = Math.ceil(rawMax + rawSpan * 0.20);
   ctx.strokeStyle = grid;
-  for (let v = 440; v <= 520; v += 40) {
+  for (let v = 440; v <= Math.floor(maxV / 40) * 40; v += 40) {
     const gy = pad.t + ph - ((v - minV) / (maxV - minV)) * ph;
     ctx.beginPath(); ctx.moveTo(pad.l, gy); ctx.lineTo(w - pad.r, gy); ctx.stroke();
     ctx.fillStyle = muted; ctx.font = '500 10px Sarabun, sans-serif'; ctx.textAlign = 'right'; ctx.fillText(`${v}`, pad.l - 6, gy + 3);
@@ -152,7 +157,8 @@ function drawMilankovitchChart(canvas, state, isDark) {
     if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
   });
   ctx.stroke();
-  ctx.fillStyle = ink; ctx.textAlign = 'center'; ctx.fillText('0 – 100 พันปีก่อน (เส้นประ = ปัจจุบัน 480 W/m²)', w / 2, h - 10);
+  ctx.fillStyle = ink; ctx.textAlign = 'center';
+  ctx.fillText(w < 420 ? '0–100 พันปี (ประ = 480 W/m²)' : '0 – 100 พันปีก่อน (เส้นประ = ปัจจุบัน 480 W/m²)', w / 2, h - 10);
 }
 
 function drawFeedbackChart(canvas, state, isDark) {
@@ -160,7 +166,8 @@ function drawFeedbackChart(canvas, state, isDark) {
   if (!c) return;
   const { ctx, w, h, ink, muted, grid } = c;
   const fb = computeFeedbackSystem(state);
-  const pad = { l: 132, r: 22, t: 18, b: 22 };
+  const isNarrow = w < 520;
+  const pad = { l: isNarrow ? 150 : 166, r: 22, t: 18, b: 22 };
   const pw = w - pad.l - pad.r;
   const zeroX = pad.l + pw * 0.56;
   const scale = pw * 0.14;
@@ -174,8 +181,11 @@ function drawFeedbackChart(canvas, state, isDark) {
     const bw = Math.min(pw * 0.45, Math.abs(it.lambda) * scale);
     ctx.fillStyle = it.lambda < 0 ? '#38bdf8' : '#ef4444';
     ctx.fillRect(it.lambda < 0 ? zeroX - bw : zeroX, ry - 7, bw, 14);
+    const lbl = (isNarrow && it.key === 'highCirrus')
+      ? 'เมฆสูงเซอร์รัส (กัก IR)'
+      : it.labelTh;
     ctx.fillStyle = ink; ctx.font = '500 10px Sarabun, sans-serif'; ctx.textAlign = 'right';
-    ctx.fillText(it.labelTh, pad.l - 8, ry + 3);
+    ctx.fillText(lbl, pad.l - 8, ry + 3);
   });
   ctx.strokeStyle = grid;
 }

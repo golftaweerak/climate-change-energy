@@ -373,6 +373,7 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
         else if (state.activeMode === 'mode4') state.mode4SubView = key;
         renderSubViewBar();
         syncContextualSidebar();
+        renderQuickControls();
         invalidateMetrics();
         drawCurrent();
       });
@@ -409,6 +410,7 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
     const allow = quickBarOpen && window.innerWidth < 1100 && window.innerHeight > 540 && state.activeMode !== 'charts';
     quickWrap.hidden = !allow;
     quickToggleBtn?.setAttribute('aria-expanded', String(Boolean(allow)));
+    quickToggleBtn?.classList.toggle('is-active', Boolean(allow));
     if (!allow) return;
     const sv = getActiveParamSubview(state);
     const chip = (attr, val, active, label) => `<button type="button" class="cc-quick-btn${active ? ' is-active' : ''}" ${attr}="${val}" aria-pressed="${Boolean(active)}">${label}</button>`;
@@ -574,6 +576,7 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
       syncContextualSidebar();
       if (state.playing && !document.hidden && !animRafId) animRafId = requestAnimationFrame(tick);
     }
+    renderQuickControls();
     invalidateMetrics();
     drawCurrent();
   }
@@ -843,6 +846,7 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
     renderSubViewBar();
     syncContextualSidebar();
     syncControlsFromState();
+    renderQuickControls();
     drawCurrent();
   });
 
@@ -900,7 +904,36 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
     disposeGlobeEngine();
   });
 
+  const splitNarrowMql = window.matchMedia?.('(max-width: 1023px)');
+  const enforceSplitViewportGuard = () => {
+    if (!state.splitActive) return false;
+    if (splitNarrowMql?.matches || window.innerWidth < 1024) {
+      state.splitActive = false;
+      document.body.classList.remove('cc-split-active');
+      splitBtn?.setAttribute('aria-pressed', 'false');
+      const chartsPanel = document.getElementById('panelCharts');
+      if (chartsPanel && state.activeMode !== 'charts') chartsPanel.hidden = true;
+      return true;
+    }
+    return false;
+  };
+  if (splitNarrowMql) {
+    const onSplitMediaChange = (e) => {
+      if (e.matches && enforceSplitViewportGuard()) {
+        invalidateMetrics();
+        renderQuickControls();
+        drawCurrent();
+      }
+    };
+    if (typeof splitNarrowMql.addEventListener === 'function') {
+      splitNarrowMql.addEventListener('change', onSplitMediaChange);
+    } else if (typeof splitNarrowMql.addListener === 'function') {
+      splitNarrowMql.addListener(onSplitMediaChange);
+    }
+  }
+
   window.addEventListener('resize', () => {
+    enforceSplitViewportGuard();
     invalidateMetrics();
     renderQuickControls();
     drawCurrent();
