@@ -18,6 +18,8 @@ function prepCanvas(canvas, isDark) {
     canvas.height = Math.round(h * dpr);
   }
   const ctx = canvas.getContext('2d');
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = isDark ? 'rgba(9, 17, 30, 0.92)' : 'rgba(248, 250, 252, 0.96)';
   ctx.fillRect(0, 0, w, h);
