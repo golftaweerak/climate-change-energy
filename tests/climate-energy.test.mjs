@@ -320,13 +320,14 @@ test('Hygiene: Zero-Emoji, Zero roundRect, Zero stale ?v=1..5, Real-World Engine
   }
 
   const sw = fs.readFileSync(path.join(LAB_ROOT, 'sw.js'), 'utf8');
-  assert.match(sw, /climate-change-energy-v6/);
+  assert.match(sw, /climate-change-energy-v8/);
   for (const asset of [
     'share/vendor/three.module.min.js',
     'share/vendor/d3-geo.min.js',
     'share/vendor/topojson-client.min.js',
     'share/geo/world-110m.topo.json',
     'share/realworld/cartography-engine.js',
+    'share/realworld/diorama-core.js',
     'share/realworld/globe-engine.js',
     'share/realworld/flow-streamlines.js',
     'share/realworld/climate-diorama-engine.js'
@@ -337,12 +338,17 @@ test('Hygiene: Zero-Emoji, Zero roundRect, Zero stale ?v=1..5, Real-World Engine
   const shareDir = fs.existsSync(path.join(LAB_ROOT, 'share', 'realworld', 'climate-diorama-engine.js'))
     ? path.join(LAB_ROOT, 'share')
     : path.resolve(LAB_ROOT, '..', '..', 'share');
-  const dioSrc = fs.readFileSync(path.join(shareDir, 'realworld', 'climate-diorama-engine.js'), 'utf8')
-    .replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
-  assert.equal(dioSrc.includes('ConeGeometry'), false, 'climate-diorama-engine.js must NOT use ConeGeometry');
-  assert.equal(dioSrc.includes('createTree3D'), false, 'climate-diorama-engine.js must NOT use createTree3D');
+  const stripComments = (s) => s.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+  const dioSrc = stripComments(fs.readFileSync(path.join(shareDir, 'realworld', 'climate-diorama-engine.js'), 'utf8'));
+  const coreSrc = stripComments(fs.readFileSync(path.join(shareDir, 'realworld', 'diorama-core.js'), 'utf8'));
+  assert.ok(dioSrc.includes('diorama-core.js'), 'climate-diorama-engine.js must import shared diorama-core.js');
+  for (const [name, src] of [['climate-diorama-engine.js', dioSrc], ['diorama-core.js', coreSrc]]) {
+    assert.equal(src.includes('ConeGeometry'), false, `${name} must NOT use ConeGeometry`);
+    assert.equal(src.includes('createTree3D'), false, `${name} must NOT use createTree3D`);
+  }
+  const combinedSrc = `${dioSrc}\n${coreSrc}`;
   for (const tok of ['fbm2D', 'ridgeFbm2D', 'THREE.Sprite', 'THREE.CatmullRomCurve3', 'getWaterRippleTexture']) {
-    assert.ok(dioSrc.includes(tok), `climate-diorama-engine.js must include ${tok}`);
+    assert.ok(combinedSrc.includes(tok), `climate-diorama-engine.js + diorama-core.js must include ${tok}`);
   }
   const m2 = fs.readFileSync(path.join(LAB_ROOT, 'js', 'render', 'mode2-milankovitch.js'), 'utf8');
   assert.ok(m2.includes('renderRealWorldGlobe') && m2.includes('isPointOnWorldLand') && m2.includes('clipToProjectionSphere'));

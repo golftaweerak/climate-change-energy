@@ -765,13 +765,13 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
     const dx = (e.clientX - dragStart.x) * 0.45;
     const dy = (e.clientY - dragStart.y) * 0.35;
     if (dragStart.kind === 'm2a') {
-      camera3d.yawDeg = dragStart.yaw + dx;
+      camera3d.yawDeg = dragStart.yaw - dx;
       camera3d.pitchDeg = Math.max(8, Math.min(72, dragStart.pitch + dy));
     } else if (dragStart.kind === 'fb') {
-      camera3d.fbYawDeg = Math.max(-75, Math.min(75, dragStart.yaw + dx));
+      camera3d.fbYawDeg = Math.max(-75, Math.min(75, dragStart.yaw - dx));
       camera3d.fbPitchDeg = Math.max(6, Math.min(72, dragStart.pitch + dy));
     } else if (dragStart.kind === 'slr') {
-      camera3d.slrYawDeg = Math.max(-75, Math.min(75, dragStart.yaw + dx));
+      camera3d.slrYawDeg = Math.max(-75, Math.min(75, dragStart.yaw - dx));
       camera3d.slrPitchDeg = Math.max(6, Math.min(72, dragStart.pitch + dy));
     }
     drawFrame();

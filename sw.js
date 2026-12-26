@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'climate-change-energy-';
-const CACHE_NAME = 'climate-change-energy-v6';
+const CACHE_NAME = 'climate-change-energy-v8';
 
 const PRECACHE_URLS = [
   './',
@@ -33,6 +33,7 @@ const PRECACHE_URLS = [
   './share/geo/world-110m.topo.json',
   './share/geo/asia-thailand-50m.topo.json',
   './share/realworld/cartography-engine.js',
+  './share/realworld/diorama-core.js',
   './share/realworld/globe-engine.js',
   './share/realworld/flow-streamlines.js',
   './share/realworld/climate-diorama-engine.js'
