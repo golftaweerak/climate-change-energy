@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@500;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./share/aurora-shell.css?v=10">
-  <link rel="stylesheet" href="./styles/main.css?v=10">
+  <link rel="stylesheet" href="./styles/main.css?v=11">
 </head>
 
 <body class="cc-stage-view">
@@ -194,6 +194,13 @@
               <button type="button" class="cc-seg-btn" data-m2b-focus="tectonic">แผ่นธรณีเลื่อน</button>
             </div>
             <div id="ccVolcanoControls">
+              <div class="cc-field" style="margin-bottom:8px;">
+                <div class="cc-field-head"><span>ทายผลหลังภูเขาไฟปะทุใหญ่</span></div>
+                <div class="cc-seg" role="group" aria-label="ทายผลอุณหภูมิหลังภูเขาไฟปะทุ">
+                  <button type="button" class="cc-seg-btn" data-vol-guess="warm">โลกร้อนขึ้น?</button>
+                  <button type="button" class="cc-seg-btn" data-vol-guess="cool">โลกเย็นลง?</button>
+                </div>
+              </div>
               <div class="cc-field">
                 <div class="cc-field-head"><label for="slSo2">ปริมาณแก๊ส SO₂ ที่ปล่อย</label><span class="cc-val" id="slSo2Val">20 Mt</span></div>
                 <input type="range" id="slSo2" min="0" max="60" step="2" value="20">
@@ -509,7 +516,7 @@
 
   <script type="module">
     import { initAuroraSidebar, toggleColorMode } from './share/aurora-sidebar.js?v=10';
-    import { initClimateApp } from './js/app.js?v=10';
+    import { initClimateApp } from './js/app.js?v=11';
     initClimateApp({ initAuroraSidebar, toggleColorMode });
   </script>
 </body>

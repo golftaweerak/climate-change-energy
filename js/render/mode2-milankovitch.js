@@ -347,6 +347,19 @@ function render2BVolcano(ctx, stageRect, state, timeSec, opts) {
     { text: `บังแสง ${vol.solarDimPct}%`, sx: beamX + 64, sy: stratoY + 4, priority: 1, opts: { fontSize: 11, tier: 'primary', align: 'left' } },
     { text: `ปีที่ ${vol.yearsSinceEruption.toFixed(1)} / 5.0 • ΔT ≈ ${vol.deltaTC}°C`, sx: x + w * 0.5, sy: tlY + 20, priority: 1, opts: { fontSize: 12, tier: 'primary', color: '#f8fafc', haloColor: '#060b19e6' } }
   ];
+  if (state.volcanoGuess === 'cool' || state.volcanoGuess === 'warm') {
+    const ok = state.volcanoGuess === 'cool';
+    const msg = ok
+      ? `ทายถูก! ละอองซัลเฟตสะท้อนแสง → เย็นลง (${vol.deltaTC}°C)`
+      : `เฉลย: โลกเย็นลง (${vol.deltaTC}°C) จากละอองซัลเฟตสะท้อนแสง`;
+    queue.push({
+      text: msg,
+      sx: x + 20,
+      sy: stratoY - 32,
+      priority: 1,
+      opts: { fontSize: w < 520 ? 10 : 11.2, tier: 'primary', align: 'left', color: ok ? '#34d399' : '#fbbf24', haloColor: '#060b19e6' }
+    });
+  }
   flushCleanLabels(ctx, queue, { minX: x + 8, maxX: x + w - 8, minY: y + 4, maxY: y + h - 4 }, { isDark, palette: pal, minGap: 6, dropSecondary: w < 600 });
   return { vol, droppedLabels: 0, pillRects: 0 };
 }

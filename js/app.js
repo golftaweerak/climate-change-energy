@@ -63,6 +63,7 @@ const DEFAULT_STATE = {
   precessionDeg: 0,
   so2Mt: 20,
   volcanoYear: 1.2,
+  volcanoGuess: '',
   tectonicMode: 'modern',
   sunspotNumber: 95,
   maunderMode: false,
@@ -423,7 +424,8 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
       html = sld('eccentricity', 'ความรี', 0.005, 0.06, 0.001, state.eccentricity, Number(state.eccentricity).toFixed(3))
         + sld('obliquityDeg', 'เอียงแกน', 22.1, 24.5, 0.1, state.obliquityDeg, `${Number(state.obliquityDeg).toFixed(1)}°`);
     } else if (sv === '2B') {
-      html = sld('so2Mt', 'SO₂ ภูเขาไฟ', 0, 120, 5, state.so2Mt, `${state.so2Mt} Mt`)
+      html = `<div class="cc-quick-row">${chip('data-ccq-volguess', 'warm', state.volcanoGuess === 'warm', 'โลกร้อนขึ้น?')}${chip('data-ccq-volguess', 'cool', state.volcanoGuess === 'cool', 'โลกเย็นลง?')}</div>`
+        + sld('so2Mt', 'SO₂ ภูเขาไฟ', 0, 60, 2, state.so2Mt, `${state.so2Mt} Mt`)
         + `<div class="cc-quick-row">${chip('data-ccq-tec', 'modern', state.tectonicMode === 'modern', 'ปัจจุบัน')}${chip('data-ccq-tec', 'pangaea', state.tectonicMode === 'pangaea', 'พันเจีย')}</div>`;
     } else if (sv === '2C') {
       html = sld('sunspotNumber', 'จุดมืดดวงอาทิตย์', 0, 220, 5, state.sunspotNumber, `${state.sunspotNumber}`)
@@ -462,6 +464,12 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
       });
     });
     const bindBtn = (sel, fn) => quickBar.querySelectorAll(sel).forEach((b) => b.addEventListener('click', () => { fn(b); syncControlsFromState(); drawCurrent(); }));
+    bindBtn('[data-ccq-volguess]', (b) => {
+      state.volcanoGuess = b.getAttribute('data-ccq-volguess');
+      state.mode2BFocus = 'volcano';
+      state.so2Mt = Math.max(40, state.so2Mt);
+      state.volcanoYear = 1.0;
+    });
     bindBtn('[data-ccq-tec]', (b) => { state.tectonicMode = b.getAttribute('data-ccq-tec'); state.mode2BFocus = 'tectonic'; });
     bindBtn('[data-ccq-maunder]', () => { state.maunderMode = !state.maunderMode; });
     bindBtn('[data-ccq-fb]', (b) => { const k = b.getAttribute('data-ccq-fb'); state[k] = !state[k]; });
@@ -527,6 +535,7 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
     bindVal('slSeaIce', state.seaIceMeltPct, 'slSeaIceVal', `${state.seaIceMeltPct}%`);
     bindVal('slLandIce', state.landIceMeltPct, 'slLandIceVal', `${state.landIceMeltPct}%`);
 
+    document.querySelectorAll('[data-vol-guess]').forEach((b) => b.classList.toggle('is-active', b.getAttribute('data-vol-guess') === state.volcanoGuess));
     document.querySelectorAll('[data-m2b-focus]').forEach((b) => b.classList.toggle('is-active', b.getAttribute('data-m2b-focus') === state.mode2BFocus));
     document.getElementById('ccVolcanoControls').hidden = state.mode2BFocus !== 'volcano';
     document.getElementById('ccTectonicControls').hidden = state.mode2BFocus !== 'tectonic';
@@ -701,6 +710,17 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
     const customBox = document.getElementById('ccCustomPolicyBox');
     if (customBox) customBox.hidden = state.scenarioId !== 'custom';
     drawCurrent();
+  });
+
+  document.querySelectorAll('[data-vol-guess]').forEach((b) => {
+    b.addEventListener('click', () => {
+      state.volcanoGuess = b.getAttribute('data-vol-guess');
+      state.mode2BFocus = 'volcano';
+      state.so2Mt = Math.max(40, state.so2Mt);
+      state.volcanoYear = 1.0;
+      syncControlsFromState();
+      drawCurrent();
+    });
   });
 
   document.querySelectorAll('[data-m2b-focus]').forEach((b) => {
