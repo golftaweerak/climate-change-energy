@@ -287,11 +287,12 @@ test('Render smoke test: all 8 sub-views (1A..4B) at 360x800 and 800x360 with ze
   }
 });
 
-test('Hygiene: Zero-Emoji, Zero roundRect, Zero stale ?v=1, touch-action: none, Night-Vision & Zero-Idle-GPU', () => {
+test('Hygiene: Zero-Emoji, Zero roundRect, Zero stale ?v=1..4, Real-World Engine v5 SW & Zero-Idle-GPU', () => {
   const emojiRe = /\p{Extended_Pictographic}/gu;
   const checkExts = new Set(['.html', '.js', '.mjs', '.css', '.webmanifest']);
   const walk = (dir, out = []) => {
     for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (ent.isDirectory() && (ent.name === 'share' || ent.name === '.git' || ent.name === '.github')) continue;
       const full = path.join(dir, ent.name);
       if (ent.isDirectory()) walk(full, out);
       else if (checkExts.has(path.extname(ent.name).toLowerCase())) out.push(full);
@@ -304,7 +305,7 @@ test('Hygiene: Zero-Emoji, Zero roundRect, Zero stale ?v=1, touch-action: none, 
     const hits = txt.match(emojiRe);
     assert.equal(hits, null, `Found emoji ${hits} in ${rel}`);
     if (!rel.startsWith('tests/')) {
-      assert.equal(/\?v=[12]\b/.test(txt), false, `Stale ?v=1 or ?v=2 query found in ${rel}`);
+      assert.equal(/\?v=[1234](?=['"&])/.test(txt), false, `Stale ?v=1..4 query found in ${rel}`);
     }
   }
 
@@ -313,6 +314,39 @@ test('Hygiene: Zero-Emoji, Zero roundRect, Zero stale ?v=1, touch-action: none, 
     const code = fs.readFileSync(path.join(LAB_ROOT, 'js', 'render', rf), 'utf8');
     assert.equal(/\.roundRect\s*\(/.test(code), false, `Forbidden roundRect in ${rf}`);
   }
+
+  const sw = fs.readFileSync(path.join(LAB_ROOT, 'sw.js'), 'utf8');
+  assert.match(sw, /climate-change-energy-v5/);
+  for (const asset of [
+    'share/vendor/three.module.min.js',
+    'share/vendor/d3-geo.min.js',
+    'share/vendor/topojson-client.min.js',
+    'share/geo/world-110m.topo.json',
+    'share/realworld/cartography-engine.js',
+    'share/realworld/globe-engine.js',
+    'share/realworld/flow-streamlines.js',
+    'share/realworld/climate-diorama-engine.js'
+  ]) {
+    assert.ok(sw.includes(asset), `sw.js must precache ${asset}`);
+  }
+
+  const shareDir = fs.existsSync(path.join(LAB_ROOT, 'share', 'realworld', 'climate-diorama-engine.js'))
+    ? path.join(LAB_ROOT, 'share')
+    : path.resolve(LAB_ROOT, '..', '..', 'share');
+  const dioSrc = fs.readFileSync(path.join(shareDir, 'realworld', 'climate-diorama-engine.js'), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+  assert.equal(dioSrc.includes('ConeGeometry'), false, 'climate-diorama-engine.js must NOT use ConeGeometry');
+  assert.equal(dioSrc.includes('createTree3D'), false, 'climate-diorama-engine.js must NOT use createTree3D');
+  for (const tok of ['fbm2D', 'ridgeFbm2D', 'THREE.Sprite', 'THREE.CatmullRomCurve3', 'getWaterRippleTexture']) {
+    assert.ok(dioSrc.includes(tok), `climate-diorama-engine.js must include ${tok}`);
+  }
+  const m2 = fs.readFileSync(path.join(LAB_ROOT, 'js', 'render', 'mode2-milankovitch.js'), 'utf8');
+  assert.ok(m2.includes('renderRealWorldGlobe') && m2.includes('isPointOnWorldLand') && m2.includes('clipToProjectionSphere'));
+  assert.ok(fs.readFileSync(path.join(LAB_ROOT, 'js', 'render', 'mode3-feedbacks.js'), 'utf8').includes('renderClimateFeedbackDiorama3D'));
+  const m4 = fs.readFileSync(path.join(LAB_ROOT, 'js', 'render', 'mode4-scenarios-slr.js'), 'utf8');
+  assert.equal(/function\s+drawCoralBranch\b/.test(m4), false, 'mode4-scenarios-slr.js must remove crude drawCoralBranch');
+  assert.equal(/function\s+drawTree\b/.test(m4), false, 'mode4-scenarios-slr.js must remove crude triangle drawTree');
+  assert.ok(m4.includes('renderGulfSlrDiorama3D'));
 
   const html = fs.readFileSync(path.join(LAB_ROOT, 'index.html'), 'utf8');
   assert.match(html, /id="nightVisionBtn"[^>]*hidden[^>]*data-disable-night-vision="true"/);

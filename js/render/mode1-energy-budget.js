@@ -3,8 +3,8 @@
  * Strictly ZERO ctx.roundRect calls on the stage canvas (Textbook-Clean Zero Pill-Badge Rule).
  */
 
-import { computeEnergyBudget, computeEnergySankeyLayout } from '../core/physics-energy-budget.js?v=3';
-import { getCleanLabelColors, flushCleanLabels, drawCleanLabel } from './backdrop.js?v=3';
+import { computeEnergyBudget, computeEnergySankeyLayout } from '../core/physics-energy-budget.js?v=5';
+import { getCleanLabelColors, flushCleanLabels, drawCleanLabel, drawSoftFbmCloud, drawFbmTerrainStrip } from './backdrop.js?v=5';
 
 const PHOTON_COUNT = 64;
 const photonPhase = new Float32Array(PHOTON_COUNT);
@@ -128,27 +128,8 @@ function render1ASankey(ctx, stageRect, state, timeSec, opts) {
   ctx.stroke();
   ctx.restore();
 
-  // Earth surface colored dynamically by albedo (dark soil -> desert -> snow/ice)
-  const alb = state.surfaceAlbedo;
-  const gGrad = ctx.createLinearGradient(0, L.groundY, 0, L.floorBottomY);
-  if (alb >= 0.55) {
-    gGrad.addColorStop(0, '#e2e8f0');
-    gGrad.addColorStop(1, '#94a3b8');
-  } else if (alb >= 0.28) {
-    gGrad.addColorStop(0, '#d97706');
-    gGrad.addColorStop(1, '#78350f');
-  } else {
-    gGrad.addColorStop(0, isDark ? '#065f46' : '#10b981');
-    gGrad.addColorStop(1, isDark ? '#0c2d27' : '#047857');
-  }
-  ctx.fillStyle = gGrad;
-  ctx.fillRect(L.leftX, L.groundY, L.innerW, L.floorBottomY - L.groundY);
-  ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.28)' : 'rgba(15,23,42,0.28)';
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.moveTo(L.leftX, L.groundY);
-  ctx.lineTo(L.rightX, L.groundY);
-  ctx.stroke();
+  // Earth surface colored dynamically by albedo with subtle FBM terrain horizon
+  drawFbmTerrainStrip(ctx, L.leftX, L.groundY, L.innerW, L.floorBottomY, state.surfaceAlbedo, isDark);
 
   // Glowing Sun
   ctx.save();
@@ -207,10 +188,10 @@ function render1ASankey(ctx, stageRect, state, timeSec, opts) {
     ctx.restore();
   }
 
-  // Draw fluffy cloud on top of beams passing behind it
+  // Draw soft FBM cloud on top of beams passing behind it
   const cloudW = L.cloudBox.w * Math.max(0.55, Math.min(1.22, 0.55 + state.cloudCoverPct / 145));
   const cloudX = L.cloudBox.x + (L.cloudBox.w - cloudW) / 2;
-  drawFluffyCloud(ctx, cloudX, L.cloudBox.y, cloudW, L.cloudBox.h, isDark);
+  drawSoftFbmCloud(ctx, cloudX, L.cloudBox.y, cloudW, L.cloudBox.h, isDark, 0.94);
 
   // Photon dots
   const anim = state.playing ? timeSec : 0.2;

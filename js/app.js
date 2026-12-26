@@ -5,16 +5,19 @@
  * Contextual Sidebar Controls & Offline PWA Registration.
  */
 
-import { computeEnergyBudget } from './core/physics-energy-budget.js?v=3';
-import { computeScenarioAtYear } from './core/physics-scenarios-slr.js?v=3';
-import { QUICK_SCENARIOS, getActiveParamSubview, computeDynamicMechanismSummary } from './core/scenarios.js?v=3';
-import { LAB_MISSIONS, evaluateMission } from './core/missions.js?v=3';
-import { drawStaticBackdrop, getDefaultLayerVisibility } from './render/backdrop.js?v=3';
-import { renderMode1Radiation } from './render/mode1-energy-budget.js?v=3';
-import { renderMode2Milankovitch } from './render/mode2-milankovitch.js?v=3';
-import { renderMode3Feedbacks } from './render/mode3-feedbacks.js?v=3';
-import { renderMode4ScenariosSlr } from './render/mode4-scenarios-slr.js?v=3';
-import { renderLiveCharts } from './render/charts.js?v=3';
+import { computeEnergyBudget } from './core/physics-energy-budget.js?v=5';
+import { computeScenarioAtYear } from './core/physics-scenarios-slr.js?v=5';
+import { QUICK_SCENARIOS, getActiveParamSubview, computeDynamicMechanismSummary } from './core/scenarios.js?v=5';
+import { LAB_MISSIONS, evaluateMission } from './core/missions.js?v=5';
+import { drawStaticBackdrop, getDefaultLayerVisibility } from './render/backdrop.js?v=5';
+import { renderMode1Radiation } from './render/mode1-energy-budget.js?v=5';
+import { renderMode2Milankovitch } from './render/mode2-milankovitch.js?v=5';
+import { renderMode3Feedbacks } from './render/mode3-feedbacks.js?v=5';
+import { renderMode4ScenariosSlr } from './render/mode4-scenarios-slr.js?v=5';
+import { renderLiveCharts } from './render/charts.js?v=5';
+import { loadGeoData } from '../share/realworld/cartography-engine.js?v=10';
+import { disposeGlobeEngine } from '../share/realworld/globe-engine.js?v=10';
+import { disposeClimateDioramaEngine } from '../share/realworld/climate-diorama-engine.js?v=10';
 
 const TIP_KEY = 'cc_tip_dismissed_v1';
 const MISSIONS_DONE_KEY = 'cc_missions_done_v1';
@@ -104,7 +107,18 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
 
   const state = structuredClone(DEFAULT_STATE);
   Object.assign(state.layers, getDefaultLayerVisibility(window.innerWidth, window.innerHeight));
-  const camera3d = { yawDeg: 28, pitchDeg: 30, zoom: 1.0 };
+  const camera3d = {
+    yawDeg: 28,
+    pitchDeg: 30,
+    zoom: 1.0,
+    fbYawDeg: -16,
+    fbPitchDeg: 22,
+    fbZoom: 1.0,
+    slrYawDeg: -22,
+    slrPitchDeg: 24,
+    slrZoom: 1.0
+  };
+  let lastDtSec = 0;
 
   let activeMissionId = null;
   let completedMissions = new Set();
@@ -193,7 +207,10 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
 
   function drawFrame() {
     if (!canvas || !ctx || state.activeMode === 'charts') return;
-    canvas.classList.toggle('is-grabbable', state.activeMode === 'mode2' && state.mode2SubView === '2A');
+    const isOrbit = (state.activeMode === 'mode2' && state.mode2SubView === '2A')
+      || (state.activeMode === 'mode3' && state.mode3SubView === '3A')
+      || (state.activeMode === 'mode4' && state.mode4SubView === '4B');
+    canvas.classList.toggle('is-grabbable', isOrbit);
     const m = getCachedMetrics();
     const tw = Math.round(m.width * m.dpr);
     const th = Math.round(m.height * m.dpr);
@@ -210,7 +227,7 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
       w: m.width,
       h: Math.max(150, m.height - m.topSafe - m.bottomSafe)
     };
-    const opts = { isDark: m.isDark, dpr: m.dpr };
+    const opts = { isDark: m.isDark, dpr: m.dpr, dtSec: state.playing ? lastDtSec : 0, camera3d };
 
     let res = { droppedLabels: 0, pillRects: 0 };
     if (state.activeMode === 'mode1') {
@@ -222,6 +239,7 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
     } else if (state.activeMode === 'mode4') {
       res = renderMode4ScenariosSlr(ctx, stageRect, state, simTimeSec, opts) || res;
     }
+    lastDtSec = 0;
 
     window.__ggTelemetry = {
       droppedLabels: res.droppedLabels || 0,
@@ -298,7 +316,8 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
     const dt = lastTs ? Math.min(0.05, (ts - lastTs) / 1000) : 0.016;
     lastTs = ts;
     lastDrawTs = ts;
-    simTimeSec += dt * SPEEDS[state.speedIdx];
+    lastDtSec = dt * SPEEDS[state.speedIdx];
+    simTimeSec += lastDtSec;
     drawFrame();
     animRafId = requestAnimationFrame(tick);
   }
@@ -687,9 +706,9 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
   document.getElementById('ccResetBtn')?.addEventListener('click', () => {
     setPlaying(false);
     simTimeSec = 0;
-    camera3d.yawDeg = 28;
-    camera3d.pitchDeg = 30;
-    camera3d.zoom = 1.0;
+    camera3d.yawDeg = 28; camera3d.pitchDeg = 30; camera3d.zoom = 1.0;
+    camera3d.fbYawDeg = -16; camera3d.fbPitchDeg = 22; camera3d.fbZoom = 1.0;
+    camera3d.slrYawDeg = -22; camera3d.slrPitchDeg = 24; camera3d.slrZoom = 1.0;
     Object.assign(state, structuredClone(DEFAULT_STATE), { activeMode: state.activeMode });
     Object.assign(state.layers, getDefaultLayerVisibility(window.innerWidth, window.innerHeight));
     renderSubViewBar();
@@ -698,23 +717,59 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
     drawCurrent();
   });
 
-  // 3D Orbit pointer drag for Mode 2A
+  // 3D Orbit pointer drag & wheel zoom for Mode 2A, 3A & 4B (lower Gulf diorama)
   let dragStart = null;
   canvas?.addEventListener('pointerdown', (e) => {
-    if (state.activeMode !== 'mode2' || state.mode2SubView !== '2A') return;
-    dismissTip();
-    dragStart = { x: e.clientX, y: e.clientY, yaw: camera3d.yawDeg, pitch: camera3d.pitchDeg };
-    canvas.setPointerCapture?.(e.pointerId);
+    if (state.activeMode === 'mode2' && state.mode2SubView === '2A') {
+      dismissTip();
+      dragStart = { kind: 'm2a', x: e.clientX, y: e.clientY, yaw: camera3d.yawDeg, pitch: camera3d.pitchDeg };
+      canvas.setPointerCapture?.(e.pointerId);
+    } else if (state.activeMode === 'mode3' && state.mode3SubView === '3A') {
+      dismissTip();
+      dragStart = { kind: 'fb', x: e.clientX, y: e.clientY, yaw: camera3d.fbYawDeg, pitch: camera3d.fbPitchDeg };
+      canvas.setPointerCapture?.(e.pointerId);
+    } else if (state.activeMode === 'mode4' && state.mode4SubView === '4B') {
+      dismissTip();
+      dragStart = { kind: 'slr', x: e.clientX, y: e.clientY, yaw: camera3d.slrYawDeg, pitch: camera3d.slrPitchDeg };
+      canvas.setPointerCapture?.(e.pointerId);
+    }
   });
   canvas?.addEventListener('pointermove', (e) => {
     if (!dragStart) return;
-    camera3d.yawDeg = dragStart.yaw + (e.clientX - dragStart.x) * 0.45;
-    camera3d.pitchDeg = Math.max(8, Math.min(72, dragStart.pitch + (e.clientY - dragStart.y) * 0.35));
+    const dx = (e.clientX - dragStart.x) * 0.45;
+    const dy = (e.clientY - dragStart.y) * 0.35;
+    if (dragStart.kind === 'm2a') {
+      camera3d.yawDeg = dragStart.yaw + dx;
+      camera3d.pitchDeg = Math.max(8, Math.min(72, dragStart.pitch + dy));
+    } else if (dragStart.kind === 'fb') {
+      camera3d.fbYawDeg = Math.max(-75, Math.min(75, dragStart.yaw + dx));
+      camera3d.fbPitchDeg = Math.max(6, Math.min(72, dragStart.pitch + dy));
+    } else if (dragStart.kind === 'slr') {
+      camera3d.slrYawDeg = Math.max(-75, Math.min(75, dragStart.yaw + dx));
+      camera3d.slrPitchDeg = Math.max(6, Math.min(72, dragStart.pitch + dy));
+    }
     drawFrame();
   });
   const endDrag = () => { dragStart = null; };
   canvas?.addEventListener('pointerup', endDrag);
   canvas?.addEventListener('pointercancel', endDrag);
+  canvas?.addEventListener('wheel', (e) => {
+    const is2A = state.activeMode === 'mode2' && state.mode2SubView === '2A';
+    const is3A = state.activeMode === 'mode3' && state.mode3SubView === '3A';
+    const is4B = state.activeMode === 'mode4' && state.mode4SubView === '4B';
+    if (!is2A && !is3A && !is4B) return;
+    e.preventDefault();
+    const factor = e.deltaY > 0 ? 0.92 : 1.08;
+    if (is2A) camera3d.zoom = Math.max(0.68, Math.min(1.85, camera3d.zoom * factor));
+    else if (is3A) camera3d.fbZoom = Math.max(0.68, Math.min(1.85, camera3d.fbZoom * factor));
+    else camera3d.slrZoom = Math.max(0.68, Math.min(1.85, camera3d.slrZoom * factor));
+    drawFrame();
+  }, { passive: false });
+
+  window.addEventListener('pagehide', () => {
+    disposeClimateDioramaEngine();
+    disposeGlobeEngine();
+  });
 
   window.addEventListener('resize', () => {
     invalidateMetrics();
@@ -741,6 +796,7 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
   syncControlsFromState();
   renderDiscoverLists();
   drawCurrent();
+  loadGeoData().then(() => drawCurrent()).catch(() => {});
 
   window.__ccBudgetSnapshot = () => computeEnergyBudget(state);
 }

@@ -3,8 +3,19 @@
  * Strictly ZERO ctx.roundRect calls on the stage canvas (Zero Pill-Badge Rule).
  */
 
-import { computeMilankovitchState, computeVolcanoImpact, computeTectonicClimate } from '../core/physics-milankovitch.js?v=3';
-import { getCleanLabelColors, flushCleanLabels, drawCleanLabel } from './backdrop.js?v=3';
+import { computeMilankovitchState, computeVolcanoImpact, computeTectonicClimate } from '../core/physics-milankovitch.js?v=5';
+import { getCleanLabelColors, flushCleanLabels, drawCleanLabel, getSoftCloudStamp } from './backdrop.js?v=5';
+import { renderRealWorldGlobe } from '../../share/realworld/globe-engine.js?v=10';
+import { drawWorldBasemap, clipToProjectionSphere, isPointOnWorldLand } from '../../share/realworld/cartography-engine.js?v=10';
+import { StreamlineField2D } from '../../share/realworld/flow-streamlines.js?v=10';
+
+const tectonicFlowField = new StreamlineField2D(900, 5);
+const AERO_N = 48;
+const aeroSeeds = new Float32Array(AERO_N * 2);
+for (let i = 0; i < AERO_N; i += 1) {
+  aeroSeeds[i * 2] = ((i * 0.6180339887) % 1);
+  aeroSeeds[i * 2 + 1] = ((i * 0.7548776662) % 1);
+}
 
 function project3D(pt, cx, cy, yawRad, pitchRad, scale) {
   const cyaw = Math.cos(yawRad);
@@ -53,7 +64,7 @@ function render2AMilankovitch(ctx, stageRect, state, camera, timeSec, opts) {
   ctx.stroke();
 
   // Reference circular dashed orbit for comparison
-  ctx.strokeStyle = isDark ? 'rgba(148, 163, 184, 0.25)' : 'rgba(71, 85, 105, 0.25)';
+  ctx.strokeStyle = isDark ? 'rgba(148, 163, 184, 0.42)' : 'rgba(71, 85, 105, 0.42)';
   ctx.setLineDash([5, 5]);
   ctx.lineWidth = 1;
   ctx.beginPath();
@@ -126,26 +137,51 @@ function render2AMilankovitch(ctx, stageRect, state, camera, timeSec, opts) {
   ctx.stroke();
   ctx.restore();
 
-  // Earth body (half-lit toward Sun)
+  // Earth body: Real-World WebGL2 Blue-Marble globe (graceful 2D circle fallback in Node)
   const dirToSun = { x: sunP.sx - earthP.sx, y: sunP.sy - earthP.sy };
   const sunAng = Math.atan2(dirToSun.y, dirToSun.x);
-  ctx.save();
-  ctx.fillStyle = isDark ? '#0f172a' : '#334155';
-  ctx.beginPath();
-  ctx.arc(earthP.sx, earthP.sy, earthR, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#0ea5e9';
-  ctx.beginPath();
-  ctx.arc(earthP.sx, earthP.sy, earthR, sunAng - Math.PI / 2, sunAng + Math.PI / 2);
-  ctx.closePath();
-  ctx.fill();
-  ctx.strokeStyle = isDark ? '#38bdf8' : '#0284c7';
-  ctx.lineWidth = 1.2;
-  ctx.beginPath();
-  ctx.arc(earthP.sx, earthP.sy, earthR, 0, Math.PI * 2);
-  ctx.stroke();
+  const sunLen3 = Math.hypot(cFocus - ex, -ez) || 1;
+  const globeR = narrow ? 18 : 26;
+  const padRect = { x: earthP.sx - globeR * 2.1, y: earthP.sy - globeR * 2.1, w: globeR * 4.2, h: globeR * 4.2 };
+  const rw = renderRealWorldGlobe(ctx, padRect, {
+    cx: earthP.sx,
+    cy: earthP.sy,
+    radiusPx: globeR,
+    yawDeg: (state.playing ? (timeSec * 24) : 100) % 360,
+    pitchDeg: 14,
+    signedTiltDeg: Math.sin(precRad) * mil.obliquityDeg,
+    axialTiltDeg: mil.obliquityDeg,
+    sunDir: [(cFocus - ex) / sunLen3, 0.08, -ez / sunLen3],
+    ambient: isDark ? 0.22 : 0.34,
+    showClouds: true,
+    cloudOpacity: 0.42,
+    showLatRings: false,
+    showSpinAxis: true,
+    isDark,
+    dpr: opts.dpr || 1,
+    timeSec
+  });
+  if (!rw.rendered) {
+    ctx.save();
+    ctx.fillStyle = isDark ? '#0f172a' : '#334155';
+    ctx.beginPath();
+    ctx.arc(earthP.sx, earthP.sy, earthR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#0ea5e9';
+    ctx.beginPath();
+    ctx.arc(earthP.sx, earthP.sy, earthR, sunAng - Math.PI / 2, sunAng + Math.PI / 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = isDark ? '#38bdf8' : '#0284c7';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(earthP.sx, earthP.sy, earthR, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
 
-  // Earth tilted axis line
+  // Earth tilted axis line (Polaris vs Vega precession indicator)
+  ctx.save();
   ctx.strokeStyle = '#fbbf24';
   ctx.lineWidth = 2.2;
   ctx.beginPath();
@@ -162,7 +198,7 @@ function render2AMilankovitch(ctx, stageRect, state, camera, timeSec, opts) {
 
   const showSec = state.layers?.showSecondaryLabels !== false;
   const queue = [
-    { text: `ใกล้สุด ${mil.perihelionAU} AU`, sx: periP.sx, sy: periP.sy + 34, priority: 1, opts: { fontSize: narrow ? 10 : 11, tier: 'primary' } },
+    { text: `ใกล้สุด ${mil.perihelionAU} AU`, sx: periP.sx + 26, sy: periP.sy + 48, priority: 1, opts: { fontSize: narrow ? 10 : 11, align: 'left', tier: 'primary' } },
     { text: `ไกลสุด ${mil.aphelionAU} AU`, sx: aphP.sx, sy: aphP.sy + 20, priority: 1, opts: { fontSize: narrow ? 10 : 11, tier: 'primary' } },
     { text: `ชี้${mil.poleStarTh}`, sx: nPole.sx, sy: nPole.sy - 14, priority: 1, opts: { fontSize: narrow ? 10.5 : 11.5, tier: 'primary' } },
     { text: `65°N ฤดูร้อน: ${mil.insolation65N} W/m² (${mil.deltaInsolation65N >= 0 ? '+' : ''}${mil.deltaInsolation65N})`, sx: x + w * 0.5, sy: y + h - 18, priority: 1, opts: { fontSize: narrow ? 10 : 12, tier: 'primary' } }
@@ -185,13 +221,21 @@ function render2BVolcano(ctx, stageRect, state, timeSec, opts) {
   const vx = x + w * 0.34;
   const peakY = groundY - h * 0.24;
 
-  // Stratosphere sulfate aerosol veil
+  // Stratosphere sulfate aerosol veil + shimmering scattering particles (Halton Float32Array)
   if (vol.veilOpacity > 0.01) {
     const vg = ctx.createLinearGradient(0, stratoY, 0, tropoY);
-    vg.addColorStop(0, `rgba(148, 163, 184, ${(vol.veilOpacity * 0.95).toFixed(3)})`);
-    vg.addColorStop(1, `rgba(148, 163, 184, ${(vol.veilOpacity * 0.25).toFixed(3)})`);
+    vg.addColorStop(0, `rgba(186, 200, 218, ${(vol.veilOpacity * 0.90).toFixed(3)})`);
+    vg.addColorStop(1, `rgba(148, 163, 184, ${(vol.veilOpacity * 0.22).toFixed(3)})`);
     ctx.fillStyle = vg;
     ctx.fillRect(x + 12, stratoY, w - 24, tropoY - stratoY);
+    const nAero = Math.round(AERO_N * Math.min(1, vol.veilOpacity * 2.2));
+    ctx.fillStyle = isDark ? 'rgba(226, 232, 240, 0.55)' : 'rgba(71, 85, 105, 0.45)';
+    for (let i = 0; i < nAero; i += 1) {
+      const drift = state.playing ? (timeSec * 0.04) : 0;
+      const ax = x + 16 + ((aeroSeeds[i * 2] + drift) % 1) * (w - 32);
+      const ay = stratoY + 6 + aeroSeeds[i * 2 + 1] * (tropoY - stratoY - 12);
+      ctx.fillRect(ax, ay, 2.2, 2.2);
+    }
   }
 
   // Boundary lines
@@ -220,35 +264,59 @@ function render2BVolcano(ctx, stageRect, state, timeSec, opts) {
   }
   ctx.restore();
 
-  // Volcano silhouette
+  // Multi-ridge sculpted FBM stratovolcano silhouette + glowing caldera + soft FBM plume
   ctx.save();
+  const baseSpan = w * 0.22;
   const mg = ctx.createLinearGradient(0, peakY, 0, groundY);
-  mg.addColorStop(0, isDark ? '#475569' : '#64748b');
+  mg.addColorStop(0, isDark ? '#64748b' : '#64748b');
+  mg.addColorStop(0.45, isDark ? '#334155' : '#475569');
   mg.addColorStop(1, isDark ? '#1e293b' : '#334155');
   ctx.fillStyle = mg;
   ctx.beginPath();
-  ctx.moveTo(vx - w * 0.16, groundY);
-  ctx.lineTo(vx - 18, peakY);
-  ctx.lineTo(vx + 18, peakY);
-  ctx.lineTo(vx + w * 0.16, groundY);
+  ctx.moveTo(vx - baseSpan, groundY);
+  ctx.bezierCurveTo(vx - baseSpan * 0.56, groundY - h * 0.06, vx - 34, peakY + h * 0.08, vx - 14, peakY);
+  ctx.lineTo(vx - 6, peakY + 5);
+  ctx.lineTo(vx + 6, peakY + 5);
+  ctx.lineTo(vx + 14, peakY);
+  ctx.bezierCurveTo(vx + 36, peakY + h * 0.09, vx + baseSpan * 0.58, groundY - h * 0.05, vx + baseSpan, groundY);
   ctx.closePath();
   ctx.fill();
 
-  // Eruption plume reaching stratosphere
-  const plumeAlpha = Math.max(0.2, Math.min(0.85, state.so2Mt / 35));
+  // Warm caldera glow at crater
+  const cGlow = ctx.createRadialGradient(vx, peakY + 2, 1, vx, peakY + 2, 22);
+  cGlow.addColorStop(0, 'rgba(251, 146, 60, 0.90)');
+  cGlow.addColorStop(1, 'rgba(239, 68, 68, 0.0)');
+  ctx.fillStyle = cGlow;
+  ctx.beginPath(); ctx.arc(vx, peakY + 2, 22, 0, Math.PI * 2); ctx.fill();
+
+  // Soft layered FBM eruption plume reaching stratosphere
+  const plumeAlpha = Math.max(0.22, Math.min(0.86, state.so2Mt / 35));
   const sway = state.playing ? Math.sin(timeSec * 2.5) * 6 : 0;
-  const pg = ctx.createLinearGradient(vx, peakY, vx, stratoY);
-  pg.addColorStop(0, `rgba(239, 68, 68, ${(plumeAlpha * 0.65).toFixed(2)})`);
-  pg.addColorStop(0.4, `rgba(148, 163, 184, ${plumeAlpha.toFixed(2)})`);
-  pg.addColorStop(1, `rgba(203, 213, 225, ${(plumeAlpha * 0.72).toFixed(2)})`);
-  ctx.fillStyle = pg;
-  ctx.beginPath();
-  ctx.moveTo(vx - 12, peakY + 2);
-  ctx.bezierCurveTo(vx - 26, peakY - 40, vx - 70 + sway, stratoY + 30, vx - 105 + sway, stratoY + 8);
-  ctx.lineTo(vx + 115 + sway, stratoY + 8);
-  ctx.bezierCurveTo(vx + 65 + sway, stratoY + 30, vx + 26, peakY - 40, vx + 12, peakY + 2);
-  ctx.closePath();
-  ctx.fill();
+  const stamp = getSoftCloudStamp();
+  if (stamp && typeof ctx.drawImage === 'function') {
+    for (let i = 0; i < 16; i += 1) {
+      const f = i / 15;
+      const spreadX = f > 0.65 ? ((i % 2 === 0 ? -1 : 1) * (f - 0.60) * 260) : ((i % 3 - 1) * 14 * f);
+      const px = vx + sway * f + spreadX;
+      const py = peakY - f * (peakY - stratoY - 8);
+      const pw = 36 + f * (f > 0.65 ? 95 : 44);
+      const ph = 28 + f * 26;
+      ctx.globalAlpha = plumeAlpha * (f > 0.72 ? 0.52 : 0.66);
+      ctx.drawImage(stamp, px - pw * 0.5, py - ph * 0.5, pw, ph);
+    }
+  } else {
+    const pg = ctx.createLinearGradient(vx, peakY, vx, stratoY);
+    pg.addColorStop(0, `rgba(239, 68, 68, ${(plumeAlpha * 0.65).toFixed(2)})`);
+    pg.addColorStop(1, `rgba(203, 213, 225, ${(plumeAlpha * 0.72).toFixed(2)})`);
+    ctx.fillStyle = pg;
+    ctx.beginPath();
+    ctx.moveTo(vx - 12, peakY + 2);
+    ctx.bezierCurveTo(vx - 26, peakY - 40, vx - 70 + sway, stratoY + 30, vx - 105 + sway, stratoY + 8);
+    ctx.lineTo(vx + 115 + sway, stratoY + 8);
+    ctx.bezierCurveTo(vx + 65 + sway, stratoY + 30, vx + 26, peakY - 40, vx + 12, peakY + 2);
+    ctx.closePath();
+    ctx.fill();
+  }
   ctx.restore();
 
   // Ground strip
@@ -285,7 +353,53 @@ function render2BTectonic(ctx, stageRect, state, opts) {
   const cy = y + h * 0.46;
   const r = Math.max(68, Math.min(w * 0.28, h * 0.33));
 
-  // Ocean disc
+  if (tec.mode === 'modern') {
+    const mapW = Math.min(w - 32, (h - 68) * 1.88);
+    const mapH = Math.min(h - 68, mapW / 1.88);
+    const mapRect = { x: x + (w - mapW) * 0.5, y: y + 32, w: mapW, h: mapH };
+    const worldMap = drawWorldBasemap(ctx, mapRect, { isDark, dpr: opts.dpr || 1, pad: 3 });
+    if (worldMap.ready) {
+      ctx.save();
+      clipToProjectionSphere(ctx, worldMap.geoProj);
+      tectonicFlowField.render(
+        ctx,
+        mapRect,
+        (u, v) => {
+          const lon = -180 + u * 360;
+          const lat = 76 - v * 150;
+          if (Math.abs(lat) > 64 || isPointOnWorldLand(lon, lat)) return { vx: 0, vy: 0, skip: true };
+          if (lat < -46) return { vx: 0.088, vy: 0, speed: 0.72, warm: false };
+          if (Math.abs(lat) < 16) return { vx: -0.075, vy: 0.008 * (lat > 0 ? 1 : -1), speed: 0.65, warm: true };
+          const z = (Math.abs(lat) - 32) / 16;
+          return { vx: z * 0.062, vy: 0, speed: 0.55, warm: z < 0 };
+        },
+        opts.dtSec || 0,
+        {
+          cacheKey: `tec2b:${Math.round(mapW)}x${Math.round(mapH)}`,
+          preSteps: 9,
+          lineWidth: 1.2,
+          alpha: isDark ? 0.56 : 0.48,
+          arrowStride: 42,
+          toScreen: (u, v) => {
+            const p = worldMap.geoProj.project(-180 + u * 360, 76 - v * 150);
+            return { x: p.x, y: p.y, valid: p.valid };
+          },
+          colorFn: (smp, _sp, a) => smp.warm
+            ? (isDark ? `rgba(252,165,165,${a.toFixed(3)})` : `rgba(220,38,38,${a.toFixed(3)})`)
+            : (isDark ? `rgba(125,211,252,${a.toFixed(3)})` : `rgba(29,78,216,${a.toFixed(3)})`)
+        }
+      );
+      ctx.restore();
+      const queue = [
+        { text: tec.titleTh, sx: x + w * 0.5, sy: y + 16, priority: 1, opts: { fontSize: 12.5, tier: 'primary' } },
+        { text: `ความแห้งแล้งใจกลางทวีป ${tec.interiorAridityPct}% • การถ่ายเทความร้อนมหาสมุทร ${tec.oceanHeatTransportPct}%`, sx: x + w * 0.5, sy: mapRect.y + mapRect.h + 18, priority: 1, opts: { fontSize: w < 600 ? 10 : 11.5, tier: 'primary' } }
+      ];
+      flushCleanLabels(ctx, queue, { minX: x + 8, maxX: x + w - 8, minY: y + 4, maxY: y + h - 4 }, { isDark, palette: pal, minGap: 6, dropSecondary: false });
+      return { tec, droppedLabels: 0, pillRects: 0 };
+    }
+  }
+
+  // Ocean disc (Pangaea mode OR Node fallback when TopoJSON not loaded)
   ctx.save();
   const og = ctx.createRadialGradient(cx - r * 0.2, cy - r * 0.2, r * 0.1, cx, cy, r);
   og.addColorStop(0, isDark ? '#0369a1' : '#38bdf8');
@@ -301,17 +415,33 @@ function render2BTectonic(ctx, stageRect, state, opts) {
   ctx.clip();
 
   if (tec.mode === 'pangaea') {
-    // Supercontinent Pangaea + dry interior
+    // Organic FBM coastline Pangaea supercontinent + arid interior + mountain spine
     ctx.fillStyle = '#059669';
     ctx.beginPath();
-    ctx.ellipse(cx + r * 0.04, cy, r * 0.50, r * 0.68, -0.15, 0, Math.PI * 2);
+    const steps = 48;
+    for (let i = 0; i <= steps; i += 1) {
+      const th = (i / steps) * Math.PI * 2;
+      const wob = 1 + Math.sin(th * 3 + 0.4) * 0.12 + Math.cos(th * 5 - 0.8) * 0.08 + Math.sin(th * 7) * 0.04;
+      const px = cx + r * (0.04 + Math.cos(th) * 0.48 * wob);
+      const py = cy + r * (Math.sin(th) * 0.66 * wob);
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
     ctx.fill();
     ctx.fillStyle = '#d97706';
     ctx.beginPath();
-    ctx.ellipse(cx + r * 0.02, cy + r * 0.02, r * 0.31, r * 0.45, -0.15, 0, Math.PI * 2);
+    ctx.ellipse(cx + r * 0.02, cy + r * 0.02, r * 0.29, r * 0.42, -0.15, 0, Math.PI * 2);
     ctx.fill();
+    // Panthalassa ocean current ring strictly outside Pangaea
+    ctx.strokeStyle = isDark ? 'rgba(125, 211, 252, 0.62)' : 'rgba(224, 242, 254, 0.82)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([7, 6]);
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, r * 0.82, r * 0.84, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
   } else {
-    // Dispersed modern continents + polar Antarctica
+    // Dispersed modern continents fallback (Node)
     ctx.fillStyle = '#10b981';
     const blobs = [
       [-0.45, -0.25, 0.22, 0.28], [-0.30, 0.25, 0.14, 0.24],

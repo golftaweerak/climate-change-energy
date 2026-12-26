@@ -4,8 +4,9 @@
  * Uses Float32Array particle pools & Bezier natural clouds (no isolated circles).
  */
 
-import { computeFeedbackSystem, computeCloudRadiativeEffect } from '../core/physics-feedbacks.js?v=3';
-import { getCleanLabelColors, flushCleanLabels, drawCleanLabel } from './backdrop.js?v=3';
+import { computeFeedbackSystem, computeCloudRadiativeEffect } from '../core/physics-feedbacks.js?v=5';
+import { getCleanLabelColors, flushCleanLabels, drawCleanLabel, drawSoftFbmCloud, drawSoftFbmCirrus, drawFbmTerrainStrip } from './backdrop.js?v=5';
+import { renderClimateFeedbackDiorama3D } from '../../share/realworld/climate-diorama-engine.js?v=10';
 
 const VAPOR_N = 28;
 const CH4_N = 22;
@@ -107,6 +108,26 @@ function render3AFeedbackScene(ctx, stageRect, state, timeSec, opts) {
   const { x, y, w, h } = stageRect;
   const narrow = w < 600;
   const anim = state.playing ? timeSec : 0.35;
+
+  // WebGL2 3D Polar Ice-Albedo / Water Vapor / Permafrost Diorama (graceful 2D fallback in Node)
+  const dio = renderClimateFeedbackDiorama3D(ctx, { x, y: y + 20, w, h: Math.max(100, h - 26) }, fb, opts.camera3d || {}, anim, { isDark, dpr: opts.dpr || 1 });
+  if (dio.rendered) {
+    const a = dio.anchors;
+    const fs = narrow ? 9.5 : 11;
+    const ampLabel = fb.gainFactor < 1.0 ? 'ΔT รวมป้อนกลับต้านสุทธิ' : 'ΔT รวมป้อนกลับเสริม';
+    const queue = [
+      { text: `ΔT เฉพาะ Planck: +${fb.noFeedbackDeltaTC}°C  |  ${ampLabel}: +${fb.equilibriumDeltaTC}°C  |  ตัวคูณขยาย: ${fb.gainFactor}× (ลากหมุนได้)`, sx: x + w * 0.5, sy: y + 13, priority: 1, opts: { fontSize: narrow ? 9.0 : 11.4, tier: 'primary' } }
+    ];
+    if (a.ice.visible) queue.push({ text: `น้ำแข็ง–อัลบีโด (${fb.enableIceAlbedo ? `${fb.iceExtentPct}%` : 'ปิด'})`, sx: a.ice.sx, sy: a.ice.sy, priority: 1, opts: { fontSize: fs, tier: 'primary' } });
+    if (a.ocean.visible) queue.push({ text: `ไอน้ำ (${fb.enableWaterVapor ? `${fb.vaporDensityPct}%` : 'ปิด'})`, sx: a.ocean.sx, sy: a.ocean.sy, priority: 1, opts: { fontSize: fs, tier: 'primary' } });
+    if (a.tundra.visible) queue.push({ text: `เพอร์มาฟรอสต์ละลาย ${fb.enablePermafrost ? `${fb.permafrostThawPct}%` : '(ปิด)'}`, sx: a.tundra.sx, sy: a.tundra.sy, priority: 1, opts: { fontSize: fs, tier: 'primary' } });
+    if (a.planck.visible) queue.push({ text: `Planck σT⁴`, sx: a.planck.sx, sy: a.planck.sy, priority: 2, opts: { color: isDark ? '#fca5a5' : '#b91c1c', fontSize: 10, weight: '600', tier: 'primary' } });
+    if (fb.enablePermafrost && fb.permafrostThawPct > 0 && a.ch4.visible) {
+      queue.push({ text: 'CH₄', sx: a.ch4.sx, sy: a.ch4.sy, priority: 2, opts: { color: isDark ? '#d8b4fe' : '#6b21a8', fontSize: 10, weight: '700', tier: 'primary' } });
+    }
+    flushCleanLabels(ctx, queue, { minX: x + 8, maxX: x + w - 8, minY: y + 2, maxY: y + h - 4 }, { isDark, palette: pal, minGap: 6, dropSecondary: narrow });
+    return { fb, droppedLabels: 0, pillRects: 0 };
+  }
 
   const skyTop = y + 26;
   const horizonY = y + h * 0.64;
@@ -272,9 +293,8 @@ function render3BCloudsComparison(ctx, stageRect, state, opts) {
   });
   ctx.restore();
 
-  // Ground strip
-  ctx.fillStyle = isDark ? '#065f46' : '#059669';
-  ctx.fillRect(x, groundY, w, Math.max(12, Math.min(24, h * 0.06)));
+  // Ground strip (FBM terrain horizon)
+  drawFbmTerrainStrip(ctx, x, groundY, w, groundY + Math.max(12, Math.min(24, h * 0.06)), 0.13, isDark);
 
   // Left column: Low Cumulus/Stratocumulus (1-2 km) -> strong SW reflection -> NET COOLING
   const lx = x + w * 0.25;
@@ -286,7 +306,7 @@ function render3BCloudsComparison(ctx, stageRect, state, opts) {
   drawArrow(ctx, lx - 12, lowTop + 4, lx + 24, topY + 12, lowSwRef, '#fde047');
   drawArrow(ctx, lx + 28, groundY, lx + 28, lowTop + lowH * 0.85, 3, '#ef4444', true);
   drawArrow(ctx, lx + 38, lowTop + lowH * 0.85, lx + 38, groundY, 2.5, '#fb923c', true);
-  drawFluffyLowCloud(ctx, lx - lowW / 2, lowTop, lowW, lowH, isDark, Math.max(0.35, c.lowCloudPct / 100));
+  drawSoftFbmCloud(ctx, lx - lowW / 2, lowTop, lowW, lowH, isDark, Math.max(0.35, c.lowCloudPct / 100));
 
   // Right column: High Cirrus (9-12 km) -> transmits SW, traps LW -> NET WARMING
   const rx = x + w * 0.75;
@@ -298,9 +318,9 @@ function render3BCloudsComparison(ctx, stageRect, state, opts) {
   drawArrow(ctx, rx + 18, groundY, rx + 18, cirY + cirH * 0.7, 4.8, '#ef4444'); // Surface LW rises
   drawArrow(ctx, rx + 32, cirY + cirH * 0.7, rx + 32, groundY, cirTrapped, '#fb923c'); // Trapped back-rad
   drawArrow(ctx, rx + 18, cirY, rx + 18, topY + 10, 2.0, 'rgba(239,68,68,0.55)', true); // Cold top emits little
-  drawCirrusRibbon(ctx, rx - cirW * 0.5, cirY, cirW, cirH, isDark, Math.max(0.25, c.highCirrusPct / 100));
+  drawSoftFbmCirrus(ctx, rx - cirW * 0.5, cirY, cirW, cirH, isDark, Math.max(0.25, c.highCirrusPct / 100));
   if (c.highCirrusPct > 45) {
-    drawCirrusRibbon(ctx, rx - cirW * 0.38, cirY + 14, cirW * 0.76, cirH * 0.8, isDark, Math.max(0.2, c.highCirrusPct / 130));
+    drawSoftFbmCirrus(ctx, rx - cirW * 0.38, cirY + 14, cirW * 0.76, cirH * 0.8, isDark, Math.max(0.2, c.highCirrusPct / 130));
   }
 
   const fs = narrow ? 9.5 : 11;
