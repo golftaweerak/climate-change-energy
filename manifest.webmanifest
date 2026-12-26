@@ -1,0 +1,19 @@
+{
+  "name": "สมดุลพลังงานและการเปลี่ยนแปลงภูมิอากาศ — Climate & Energy Budget Lab",
+  "short_name": "สมดุลพลังงานโลก",
+  "description": "ห้องปฏิบัติการจำลองงบประมาณพลังงานโลก 100 หน่วย ปรากฏการณ์เรือนกระจก วัฏจักรมิลานโควิตช์ วงจรป้อนกลับภูมิอากาศ และฉากทัศน์ระดับน้ำทะเล",
+  "lang": "th",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#060b19",
+  "background_color": "#060b19",
+  "icons": [
+    {
+      "src": "./assets/icon.svg",
+      "type": "image/svg+xml",
+      "sizes": "any",
+      "purpose": "any maskable"
+    }
+  ]
+}

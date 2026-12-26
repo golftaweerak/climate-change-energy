@@ -1,0 +1,746 @@
+/**
+ * Earth Energy Budget & Climate Change — Main Application Controller (v2 Complete)
+ * 8 Sub-views (1A..4B), 8 Auto-Graded Missions, 12 Quick Study Scenarios,
+ * Zero-Idle-GPU on-demand rAF, Dynamic topSafe, Bidirectional Display Popover Sync,
+ * Contextual Sidebar Controls & Offline PWA Registration.
+ */
+
+import { computeEnergyBudget } from './core/physics-energy-budget.js?v=3';
+import { computeScenarioAtYear } from './core/physics-scenarios-slr.js?v=3';
+import { QUICK_SCENARIOS, getActiveParamSubview, computeDynamicMechanismSummary } from './core/scenarios.js?v=3';
+import { LAB_MISSIONS, evaluateMission } from './core/missions.js?v=3';
+import { drawStaticBackdrop, getDefaultLayerVisibility } from './render/backdrop.js?v=3';
+import { renderMode1Radiation } from './render/mode1-energy-budget.js?v=3';
+import { renderMode2Milankovitch } from './render/mode2-milankovitch.js?v=3';
+import { renderMode3Feedbacks } from './render/mode3-feedbacks.js?v=3';
+import { renderMode4ScenariosSlr } from './render/mode4-scenarios-slr.js?v=3';
+import { renderLiveCharts } from './render/charts.js?v=3';
+
+const TIP_KEY = 'cc_tip_dismissed_v1';
+const MISSIONS_DONE_KEY = 'cc_missions_done_v1';
+const SPEEDS = [0.5, 1, 2];
+
+const SUB_VIEWS = {
+  mode1: [
+    { key: '1A', label: 'งบประมาณ 100 หน่วย' },
+    { key: '1B', label: 'โมเลกุล & ละอองลอย' }
+  ],
+  mode2: [
+    { key: '2A', label: 'มิลานโควิตช์ 3 มิติ' },
+    { key: '2B', label: 'ภูเขาไฟ & ทวีปเลื่อน' }
+  ],
+  mode3: [
+    { key: '3A', label: 'น้ำแข็ง ไอน้ำ & เพอร์มาฟรอสต์' },
+    { key: '3B', label: 'เมฆชั้นต่ำ vs เมฆสูง' }
+  ],
+  mode4: [
+    { key: '4A', label: 'ฉากทัศน์ & ปะการัง/pH' },
+    { key: '4B', label: 'อาร์คิมิดีส & อ่าวไทย' }
+  ]
+};
+
+const DEFAULT_STATE = {
+  activeMode: 'mode1',
+  mode1SubView: '1A',
+  mode2SubView: '2A',
+  mode2BFocus: 'volcano',
+  mode3SubView: '3A',
+  mode4SubView: '4A',
+  co2Ppm: 280,
+  ch4Ppb: 720,
+  n2oPpb: 270,
+  cloudCoverPct: 50,
+  surfaceAlbedo: 0.13,
+  aerosolPct: 15,
+  waterVaporPct: 100,
+  ghgEnabled: true,
+  eccentricity: 0.017,
+  obliquityDeg: 23.4,
+  precessionDeg: 0,
+  so2Mt: 20,
+  volcanoYear: 1.2,
+  tectonicMode: 'modern',
+  baseForcingWm2: 3.7,
+  enablePlanck: true,
+  enableIceAlbedo: true,
+  enableWaterVapor: true,
+  enablePermafrost: true,
+  iceAlbedoGain: 0.35,
+  waterVaporGain: 1.15,
+  permafrostGain: 0.18,
+  lowCloudPct: 50,
+  highCirrusPct: 30,
+  scenarioId: 'ssp245',
+  year: 2025,
+  emissionCutPct: 40,
+  forestSinkPct: 35,
+  seaIceMeltPct: 40,
+  landIceMeltPct: 25,
+  playing: false,
+  speedIdx: 1,
+  splitActive: false,
+  layers: {
+    showSecondaryLabels: true,
+    showValues: true,
+    showBackRadiation: true
+  }
+};
+
+function isDarkMode() {
+  const root = document.documentElement;
+  return root.classList.contains('dark') || root.getAttribute('data-color-mode') === 'dark';
+}
+
+function syncThemeColorMeta() {
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', isDarkMode() ? '#060b19' : '#f8fafc');
+}
+
+export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
+  // Night-vision policy: strip from DOM without clearing localStorage
+  if (document.documentElement.getAttribute('data-theme') === 'night-vision') {
+    document.documentElement.removeAttribute('data-theme');
+  }
+
+  const state = structuredClone(DEFAULT_STATE);
+  Object.assign(state.layers, getDefaultLayerVisibility(window.innerWidth, window.innerHeight));
+  const camera3d = { yawDeg: 28, pitchDeg: 30, zoom: 1.0 };
+
+  let activeMissionId = null;
+  let completedMissions = new Set();
+  try {
+    const raw = JSON.parse(localStorage.getItem(MISSIONS_DONE_KEY) || '[]');
+    if (Array.isArray(raw)) completedMissions = new Set(raw);
+  } catch { /* ignore */ }
+  const saveMissions = () => {
+    try { localStorage.setItem(MISSIONS_DONE_KEY, JSON.stringify([...completedMissions])); } catch { /* ignore */ }
+  };
+
+  initAuroraSidebar?.({
+    sidebarId: 'controlSidebar',
+    toggleBtnId: 'ggSidebarToggleBtn',
+    closeBtnId: 'ggSidebarCloseBtn',
+    defaultOpenDesktop: true,
+    currentLab: 'climate-change-energy'
+  });
+  syncThemeColorMeta();
+
+  const collapseSidebarOnMobile = () => {
+    if (window.innerWidth < 1100) {
+      document.getElementById('ggSidebarCloseBtn')?.click();
+    }
+  };
+
+  document.getElementById('ggColorModeBtn')?.addEventListener('click', () => {
+    toggleColorMode?.();
+    syncThemeColorMeta();
+    invalidateMetrics();
+    drawCurrent();
+  });
+
+  const guideDialog = document.getElementById('guideDialog');
+  document.getElementById('openGuideBtn')?.addEventListener('click', () => guideDialog?.showModal?.());
+  guideDialog?.addEventListener('click', (e) => {
+    if (e.target === guideDialog) guideDialog.close?.();
+  });
+
+  const tipEl = document.getElementById('ccFirstTimeTip');
+  try {
+    if (tipEl && !localStorage.getItem(TIP_KEY)) tipEl.hidden = false;
+  } catch {
+    if (tipEl) tipEl.hidden = false;
+  }
+  const dismissTip = () => {
+    if (!tipEl || tipEl.hidden) return;
+    tipEl.hidden = true;
+    try { localStorage.setItem(TIP_KEY, '1'); } catch { /* ignore */ }
+  };
+  document.getElementById('ccTipCloseBtn')?.addEventListener('click', dismissTip);
+
+  const canvas = document.getElementById('ccCanvas');
+  const ctx = canvas?.getContext('2d');
+  const canvasWrap = document.getElementById('ccCanvasWrap');
+  const mechBar = document.getElementById('ccMechanismBar');
+  const missionHud = document.getElementById('ccMissionHud');
+  const splitBtn = document.getElementById('ccSplitBtn');
+
+  let cachedMetrics = null;
+  let animRafId = 0;
+  let lastTs = 0;
+  let lastDrawTs = 0;
+  let simTimeSec = 0;
+
+  function invalidateMetrics() {
+    cachedMetrics = null;
+  }
+
+  function getCachedMetrics() {
+    if (cachedMetrics) return cachedMetrics;
+    const rect = canvasWrap?.getBoundingClientRect() || canvas?.getBoundingClientRect();
+    const width = Math.max(240, Math.round((rect && rect.width) || window.innerWidth));
+    const height = Math.max(220, Math.round((rect && rect.height) || window.innerHeight));
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const isShort = window.innerHeight <= 540 && window.innerWidth >= 560;
+    const topBarEl = document.querySelector('.cc-stage-top');
+    const measuredTop = topBarEl ? Math.ceil(topBarEl.getBoundingClientRect().height) + 14 : 60;
+    const topSafe = Math.max(isShort ? 48 : 58, measuredTop);
+    const mechVisible = Boolean(mechBar && !mechBar.hidden && window.innerWidth >= 1100);
+    const extra4B = state.activeMode === 'mode4' && state.mode4SubView === '4B' ? 14 : 0;
+    const bottomSafe = isShort ? 56 : (window.innerWidth < 1100 ? 132 + extra4B : (mechVisible ? 140 : 112));
+    cachedMetrics = { width, height, dpr, topSafe, bottomSafe, isDark: isDarkMode() };
+    return cachedMetrics;
+  }
+
+  function drawFrame() {
+    if (!canvas || !ctx || state.activeMode === 'charts') return;
+    canvas.classList.toggle('is-grabbable', state.activeMode === 'mode2' && state.mode2SubView === '2A');
+    const m = getCachedMetrics();
+    const tw = Math.round(m.width * m.dpr);
+    const th = Math.round(m.height * m.dpr);
+    if (canvas.width !== tw || canvas.height !== th) {
+      canvas.width = tw;
+      canvas.height = th;
+    }
+    ctx.setTransform(m.dpr, 0, 0, m.dpr, 0, 0);
+    drawStaticBackdrop(ctx, m.width, m.height, m.isDark, m.dpr);
+
+    const stageRect = {
+      x: 0,
+      y: m.topSafe,
+      w: m.width,
+      h: Math.max(150, m.height - m.topSafe - m.bottomSafe)
+    };
+    const opts = { isDark: m.isDark, dpr: m.dpr };
+
+    let res = { droppedLabels: 0, pillRects: 0 };
+    if (state.activeMode === 'mode1') {
+      res = renderMode1Radiation(ctx, stageRect, state, simTimeSec, opts) || res;
+    } else if (state.activeMode === 'mode2') {
+      res = renderMode2Milankovitch(ctx, stageRect, state, camera3d, simTimeSec, opts) || res;
+    } else if (state.activeMode === 'mode3') {
+      res = renderMode3Feedbacks(ctx, stageRect, state, simTimeSec, opts) || res;
+    } else if (state.activeMode === 'mode4') {
+      res = renderMode4ScenariosSlr(ctx, stageRect, state, simTimeSec, opts) || res;
+    }
+
+    window.__ggTelemetry = {
+      droppedLabels: res.droppedLabels || 0,
+      pillRects: res.pillRects || 0,
+      allowedCardRects: 0
+    };
+  }
+
+  function updateMechanismSummary() {
+    const sum = computeDynamicMechanismSummary(state);
+    const t = document.getElementById('ccMechTitle');
+    const b = document.getElementById('ccMechBody');
+    if (t) t.textContent = sum.titleTh;
+    if (b) b.textContent = sum.bodyTh;
+    const slrDtEl = document.getElementById('ccSlrDtVal');
+    if (slrDtEl) {
+      const sc = computeScenarioAtYear(state);
+      slrDtEl.textContent = `+${sc.deltaTC}°C (${sc.year})`;
+    }
+  }
+
+  function updateMissionHud() {
+    if (!missionHud) return;
+    if (!activeMissionId) {
+      missionHud.hidden = true;
+      if (mechBar) mechBar.hidden = false;
+      return;
+    }
+    if (mechBar) mechBar.hidden = true;
+    missionHud.hidden = false;
+    const ev = evaluateMission(activeMissionId, state);
+    if (!ev) return;
+    document.getElementById('ccMissionHudTitle').textContent = ev.mission.titleTh;
+    document.getElementById('ccMissionHudGoal').textContent = ev.mission.goalTh;
+    document.getElementById('ccMissionHudBadge').textContent = `${ev.passedCount}/${ev.totalCount}`;
+    const ul = document.getElementById('ccMissionHudChecks');
+    ul.innerHTML = ev.results.map((r) => `<li class="${r.pass ? 'is-pass' : ''}">${r.pass ? 'ผ่าน:' : 'รอ:'} ${r.label}</li>`).join('');
+    if (ev.completed && !completedMissions.has(activeMissionId)) {
+      completedMissions.add(activeMissionId);
+      saveMissions();
+      renderDiscoverLists();
+    }
+  }
+
+  function drawCurrent() {
+    updateMechanismSummary();
+    updateMissionHud();
+    if (state.activeMode === 'charts' || state.splitActive) {
+      renderLiveCharts(state, isDarkMode());
+    }
+    if (state.activeMode !== 'charts') {
+      drawFrame();
+    }
+  }
+
+  // Zero-Idle-GPU on-demand rAF loop
+  function stopAnim() {
+    if (animRafId) {
+      cancelAnimationFrame(animRafId);
+      animRafId = 0;
+    }
+    lastTs = 0;
+  }
+
+  function tick(ts) {
+    if (!state.playing || document.hidden || state.activeMode === 'charts') {
+      stopAnim();
+      return;
+    }
+    if (lastDrawTs && ts - lastDrawTs < 15.5) {
+      animRafId = requestAnimationFrame(tick);
+      return;
+    }
+    const dt = lastTs ? Math.min(0.05, (ts - lastTs) / 1000) : 0.016;
+    lastTs = ts;
+    lastDrawTs = ts;
+    simTimeSec += dt * SPEEDS[state.speedIdx];
+    drawFrame();
+    animRafId = requestAnimationFrame(tick);
+  }
+
+  function setPlaying(next) {
+    state.playing = Boolean(next);
+    const playBtn = document.getElementById('ccPlayBtn');
+    const statusEl = document.getElementById('ccDockStatus');
+    playBtn?.classList.toggle('is-playing', state.playing);
+    playBtn?.setAttribute('aria-pressed', String(state.playing));
+    if (statusEl) statusEl.textContent = state.playing ? `กำลังเล่น (${SPEEDS[state.speedIdx]}×)` : 'หยุดนิ่ง';
+    if (state.playing && state.activeMode !== 'charts' && !document.hidden) {
+      if (!animRafId) animRafId = requestAnimationFrame(tick);
+    } else {
+      stopAnim();
+    }
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stopAnim();
+    else if (state.playing && state.activeMode !== 'charts' && !animRafId) animRafId = requestAnimationFrame(tick);
+  });
+
+  function renderSubViewBar() {
+    const bar = document.getElementById('ccSubViewBar');
+    if (!bar) return;
+    const views = SUB_VIEWS[state.activeMode] || [];
+    const cur = state.activeMode === 'mode1'
+      ? state.mode1SubView
+      : (state.activeMode === 'mode2' ? state.mode2SubView : (state.activeMode === 'mode3' ? state.mode3SubView : state.mode4SubView));
+    bar.innerHTML = views.map((v) => {
+      const act = cur === v.key;
+      return `<button type="button" class="cc-chip-btn${act ? ' is-active' : ''}" data-subview="${v.key}" aria-pressed="${act}">${v.label}</button>`;
+    }).join('');
+    bar.querySelectorAll('button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.getAttribute('data-subview');
+        if (state.activeMode === 'mode1') state.mode1SubView = key;
+        else if (state.activeMode === 'mode2') state.mode2SubView = key;
+        else if (state.activeMode === 'mode3') state.mode3SubView = key;
+        else if (state.activeMode === 'mode4') state.mode4SubView = key;
+        renderSubViewBar();
+        syncContextualSidebar();
+        invalidateMetrics();
+        drawCurrent();
+      });
+    });
+  }
+
+  function syncContextualSidebar() {
+    const activeKey = getActiveParamSubview(state);
+    document.querySelectorAll('.cc-subview-group').forEach((el) => {
+      const keys = (el.getAttribute('data-param-subview') || '').split(',');
+      el.hidden = activeKey === 'charts' ? false : !keys.includes(activeKey);
+    });
+    document.querySelectorAll('[data-layer-mode]').forEach((el) => {
+      const req = el.getAttribute('data-layer-mode');
+      el.hidden = req !== state.activeMode;
+    });
+  }
+
+  function syncDependentSliderStates() {
+    const setDis = (ids, disabled) => {
+      for (const id of ids) {
+        const el = document.getElementById(id);
+        if (el) el.disabled = Boolean(disabled);
+      }
+    };
+    setDis(['slCo2', 'slCh4'], !state.ghgEnabled);
+    setDis(['slIceGain'], !state.enableIceAlbedo);
+    setDis(['slWvGain'], !state.enableWaterVapor);
+    setDis(['slPfGain'], !state.enablePermafrost);
+  }
+
+  function syncControlsFromState() {
+    const bindVal = (id, val, txtId, txt) => {
+      const el = document.getElementById(id);
+      if (el) el.value = String(val);
+      const tv = document.getElementById(txtId);
+      if (tv) tv.textContent = txt;
+    };
+    const bindChk = (id, val) => {
+      const el = document.getElementById(id);
+      if (el) el.checked = Boolean(val);
+    };
+
+    bindChk('chkGhgEnabled', state.ghgEnabled);
+    bindVal('slCo2', state.co2Ppm, 'slCo2Val', `${state.co2Ppm} ppm`);
+    bindVal('slCh4', state.ch4Ppb, 'slCh4Val', `${state.ch4Ppb} ppb`);
+    bindVal('slAlbedo', state.surfaceAlbedo, 'slAlbedoVal', Number(state.surfaceAlbedo).toFixed(2));
+    bindVal('slCloud', state.cloudCoverPct, 'slCloudVal', `${state.cloudCoverPct}%`);
+    bindVal('slAerosol', state.aerosolPct, 'slAerosolVal', `${state.aerosolPct}%`);
+    bindVal('slEcc', state.eccentricity, 'slEccVal', Number(state.eccentricity).toFixed(3));
+    bindVal('slObliq', state.obliquityDeg, 'slObliqVal', `${Number(state.obliquityDeg).toFixed(1)}°`);
+    bindVal('slPrec', state.precessionDeg, 'slPrecVal', `${state.precessionDeg}°`);
+    bindVal('slSo2', state.so2Mt, 'slSo2Val', `${state.so2Mt} Mt`);
+    bindVal('slVolYear', state.volcanoYear, 'slVolYearVal', `${Number(state.volcanoYear).toFixed(1)} ปี`);
+
+    bindVal('slBaseForcing', state.baseForcingWm2, 'slBaseForcingVal', `${Number(state.baseForcingWm2).toFixed(1)} W/m²`);
+    bindChk('chkFbPlanck', state.enablePlanck);
+    bindChk('chkFbIce', state.enableIceAlbedo);
+    bindChk('chkFbWv', state.enableWaterVapor);
+    bindChk('chkFbPf', state.enablePermafrost);
+    bindVal('slIceGain', state.iceAlbedoGain, 'slIceGainVal', Number(state.iceAlbedoGain).toFixed(2));
+    bindVal('slWvGain', state.waterVaporGain, 'slWvGainVal', Number(state.waterVaporGain).toFixed(2));
+    bindVal('slPfGain', state.permafrostGain, 'slPfGainVal', Number(state.permafrostGain).toFixed(2));
+    bindVal('slLowCloud', state.lowCloudPct, 'slLowCloudVal', `${state.lowCloudPct}%`);
+    bindVal('slHighCirrus', state.highCirrusPct, 'slHighCirrusVal', `${state.highCirrusPct}%`);
+
+    const selSsp = document.getElementById('selSsp');
+    if (selSsp) selSsp.value = state.scenarioId;
+    const customBox = document.getElementById('ccCustomPolicyBox');
+    if (customBox) customBox.hidden = state.scenarioId !== 'custom';
+    bindVal('slYear', state.year, 'slYearVal', `${state.year}`);
+    bindVal('slEmissionCut', state.emissionCutPct, 'slEmissionCutVal', `${state.emissionCutPct}%`);
+    bindVal('slForestSink', state.forestSinkPct, 'slForestSinkVal', `${state.forestSinkPct}%`);
+    bindVal('slSeaIce', state.seaIceMeltPct, 'slSeaIceVal', `${state.seaIceMeltPct}%`);
+    bindVal('slLandIce', state.landIceMeltPct, 'slLandIceVal', `${state.landIceMeltPct}%`);
+
+    document.querySelectorAll('[data-m2b-focus]').forEach((b) => b.classList.toggle('is-active', b.getAttribute('data-m2b-focus') === state.mode2BFocus));
+    document.getElementById('ccVolcanoControls').hidden = state.mode2BFocus !== 'volcano';
+    document.getElementById('ccTectonicControls').hidden = state.mode2BFocus !== 'tectonic';
+    document.querySelectorAll('[data-tectonic]').forEach((b) => b.classList.toggle('is-active', b.getAttribute('data-tectonic') === state.tectonicMode));
+
+    document.querySelectorAll('[data-layer-sync]').forEach((el) => {
+      const k = el.getAttribute('data-layer-sync');
+      el.checked = Boolean(state.layers[k]);
+    });
+    syncDependentSliderStates();
+  }
+
+  function setMode(mode) {
+    state.activeMode = mode;
+    document.querySelectorAll('[role="tab"][data-mode]').forEach((btn) => {
+      btn.setAttribute('aria-selected', String(btn.getAttribute('data-mode') === mode));
+    });
+    const stagePanel = document.getElementById('panelStage');
+    const chartsPanel = document.getElementById('panelCharts');
+    if (mode === 'charts') {
+      stopAnim();
+      if (state.splitActive) {
+        state.splitActive = false;
+        document.body.classList.remove('cc-split-active');
+        splitBtn?.setAttribute('aria-pressed', 'false');
+      }
+      stagePanel.hidden = true;
+      chartsPanel.hidden = false;
+    } else {
+      stagePanel.hidden = false;
+      chartsPanel.hidden = !state.splitActive;
+      renderSubViewBar();
+      syncContextualSidebar();
+      if (state.playing && !document.hidden && !animRafId) animRafId = requestAnimationFrame(tick);
+    }
+    invalidateMetrics();
+    drawCurrent();
+  }
+
+  function renderDiscoverLists() {
+    const pTxt = document.getElementById('ccMissionProgress');
+    if (pTxt) pTxt.textContent = `ผ่านแล้ว ${completedMissions.size}/${LAB_MISSIONS.length} ภารกิจ`;
+    const mList = document.getElementById('ccMissionList');
+    if (mList) {
+      mList.innerHTML = LAB_MISSIONS.map((m) => `
+        <button type="button" class="cc-mission-btn${completedMissions.has(m.id) ? ' is-done' : ''}" data-mission="${m.id}">
+          <strong>${completedMissions.has(m.id) ? '[ผ่าน] ' : ''}${m.titleTh}</strong>
+          <small>${m.goalTh}</small>
+        </button>`).join('');
+      mList.querySelectorAll('button').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeMissionId = btn.getAttribute('data-mission');
+          const m = LAB_MISSIONS.find((x) => x.id === activeMissionId);
+          document.getElementById('ccMissionHudHint').hidden = true;
+          if (state.activeMode === 'charts' && m?.solvePatch?.activeMode) {
+            setMode(m.solvePatch.activeMode);
+          } else {
+            updateMissionHud();
+          }
+          collapseSidebarOnMobile();
+        });
+      });
+    }
+
+    const pList = document.getElementById('ccPresetList');
+    if (pList) {
+      pList.innerHTML = QUICK_SCENARIOS.map((s) => `
+        <button type="button" class="cc-preset-btn" data-preset="${s.id}">
+          <strong>${s.titleTh}</strong>
+          <small>${s.descTh}</small>
+        </button>`).join('');
+      pList.querySelectorAll('button').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const preset = QUICK_SCENARIOS.find((x) => x.id === btn.getAttribute('data-preset'));
+          if (!preset) return;
+          Object.assign(state, preset.patch);
+          syncControlsFromState();
+          setMode(preset.mode);
+          collapseSidebarOnMobile();
+        });
+      });
+    }
+  }
+
+  // Bind topbar mode tabs
+  document.querySelectorAll('[role="tab"][data-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => setMode(btn.getAttribute('data-mode')));
+  });
+
+  // Bind sidebar sub-tabs
+  document.querySelectorAll('.cc-sb-tab').forEach((tab) => {
+    tab.addEventListener('click', () => {
+      const target = tab.getAttribute('data-sb-tab');
+      document.querySelectorAll('.cc-sb-tab').forEach((t) => {
+        const on = t === tab;
+        t.classList.toggle('is-active', on);
+        t.setAttribute('aria-selected', String(on));
+      });
+      document.querySelectorAll('.cc-sb-pane').forEach((p) => {
+        p.hidden = p.getAttribute('data-sb-pane') !== target;
+      });
+    });
+  });
+
+  // Bind sliders & checkboxes
+  const onRange = (id, key, fmt) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('input', () => {
+      state[key] = Number(el.value);
+      const valEl = document.getElementById(`${id}Val`);
+      if (valEl) valEl.textContent = fmt(state[key]);
+      drawCurrent();
+    });
+  };
+  const onChk = (id, key) => {
+    document.getElementById(id)?.addEventListener('change', (e) => {
+      state[key] = e.target.checked;
+      syncDependentSliderStates();
+      drawCurrent();
+    });
+  };
+
+  onChk('chkGhgEnabled', 'ghgEnabled');
+  onRange('slCo2', 'co2Ppm', (v) => `${v} ppm`);
+  onRange('slCh4', 'ch4Ppb', (v) => `${v} ppb`);
+  onRange('slAlbedo', 'surfaceAlbedo', (v) => Number(v).toFixed(2));
+  onRange('slCloud', 'cloudCoverPct', (v) => `${v}%`);
+  onRange('slAerosol', 'aerosolPct', (v) => `${v}%`);
+  onRange('slEcc', 'eccentricity', (v) => Number(v).toFixed(3));
+  onRange('slObliq', 'obliquityDeg', (v) => `${Number(v).toFixed(1)}°`);
+  onRange('slPrec', 'precessionDeg', (v) => `${v}°`);
+  onRange('slSo2', 'so2Mt', (v) => `${v} Mt`);
+  onRange('slVolYear', 'volcanoYear', (v) => `${Number(v).toFixed(1)} ปี`);
+
+  onRange('slBaseForcing', 'baseForcingWm2', (v) => `${Number(v).toFixed(1)} W/m²`);
+  onChk('chkFbPlanck', 'enablePlanck');
+  onChk('chkFbIce', 'enableIceAlbedo');
+  onChk('chkFbWv', 'enableWaterVapor');
+  onChk('chkFbPf', 'enablePermafrost');
+  onRange('slIceGain', 'iceAlbedoGain', (v) => Number(v).toFixed(2));
+  onRange('slWvGain', 'waterVaporGain', (v) => Number(v).toFixed(2));
+  onRange('slPfGain', 'permafrostGain', (v) => Number(v).toFixed(2));
+  onRange('slLowCloud', 'lowCloudPct', (v) => `${v}%`);
+  onRange('slHighCirrus', 'highCirrusPct', (v) => `${v}%`);
+
+  onRange('slYear', 'year', (v) => `${v}`);
+  onRange('slEmissionCut', 'emissionCutPct', (v) => `${v}%`);
+  onRange('slForestSink', 'forestSinkPct', (v) => `${v}%`);
+  onRange('slSeaIce', 'seaIceMeltPct', (v) => `${v}%`);
+  onRange('slLandIce', 'landIceMeltPct', (v) => `${v}%`);
+  document.getElementById('selSsp')?.addEventListener('change', (e) => {
+    state.scenarioId = e.target.value;
+    const customBox = document.getElementById('ccCustomPolicyBox');
+    if (customBox) customBox.hidden = state.scenarioId !== 'custom';
+    drawCurrent();
+  });
+
+  document.querySelectorAll('[data-m2b-focus]').forEach((b) => {
+    b.addEventListener('click', () => {
+      state.mode2BFocus = b.getAttribute('data-m2b-focus');
+      syncControlsFromState();
+      drawCurrent();
+    });
+  });
+  document.querySelectorAll('[data-tectonic]').forEach((b) => {
+    b.addEventListener('click', () => {
+      state.tectonicMode = b.getAttribute('data-tectonic');
+      syncControlsFromState();
+      drawCurrent();
+    });
+  });
+  document.getElementById('btnResetCam2A')?.addEventListener('click', () => {
+    camera3d.yawDeg = 28; camera3d.pitchDeg = 30; camera3d.zoom = 1.0;
+    drawFrame();
+  });
+
+  // Bidirectional layer sync
+  document.querySelectorAll('[data-layer-sync]').forEach((el) => {
+    el.addEventListener('change', () => {
+      const k = el.getAttribute('data-layer-sync');
+      state.layers[k] = el.checked;
+      document.querySelectorAll(`[data-layer-sync="${k}"]`).forEach((other) => { other.checked = el.checked; });
+      drawFrame();
+    });
+  });
+
+  // Display popover (anchored to trigger button, click-outside & Esc dismiss)
+  const dispBtn = document.getElementById('ccDisplayBtn');
+  const dispPop = document.getElementById('ccDisplayPopover');
+  const closePop = () => {
+    if (dispPop) dispPop.hidden = true;
+    dispBtn?.setAttribute('aria-expanded', 'false');
+  };
+  dispBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const open = dispPop.hidden;
+    dispPop.hidden = !open;
+    dispBtn.setAttribute('aria-expanded', String(open));
+    if (open && dispPop) {
+      const r = dispBtn.getBoundingClientRect();
+      dispPop.style.top = `${Math.min(window.innerHeight - 160, Math.round(r.bottom + 8))}px`;
+      dispPop.style.right = `${Math.max(12, Math.round(window.innerWidth - r.right))}px`;
+    }
+  });
+  document.getElementById('ccDisplayCloseBtn')?.addEventListener('click', closePop);
+  document.addEventListener('click', (e) => {
+    if (dispPop && !dispPop.hidden && !dispPop.contains(e.target) && e.target !== dispBtn && !dispBtn?.contains(e.target)) {
+      closePop();
+    }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && dispPop && !dispPop.hidden) closePop();
+  });
+
+  // Split 50:50 — auto-collapse sidebar on desktop so left stage is 100% unobstructed
+  splitBtn?.addEventListener('click', () => {
+    const next = !state.splitActive;
+    state.splitActive = next;
+    if (next && document.body.classList.contains('gg-sidebar-open')) {
+      document.getElementById('ggSidebarCloseBtn')?.click();
+    }
+    document.body.classList.toggle('cc-split-active', next);
+    splitBtn.setAttribute('aria-pressed', String(next));
+    const chartsPanel = document.getElementById('panelCharts');
+    if (chartsPanel) chartsPanel.hidden = !next && state.activeMode !== 'charts';
+    invalidateMetrics();
+    drawCurrent();
+  });
+
+  // Mechanism bar collapse toggle
+  document.getElementById('ccMechToggleBtn')?.addEventListener('click', (e) => {
+    const body = document.getElementById('ccMechBody');
+    const hide = !body.hidden;
+    body.hidden = hide;
+    e.currentTarget.textContent = hide ? 'ขยาย' : 'ย่อ';
+    e.currentTarget.setAttribute('aria-expanded', String(!hide));
+  });
+
+  // Mission HUD actions
+  document.getElementById('ccMissionHudCloseBtn')?.addEventListener('click', () => {
+    activeMissionId = null;
+    updateMissionHud();
+  });
+  document.getElementById('ccMissionHintBtn')?.addEventListener('click', () => {
+    const ev = evaluateMission(activeMissionId, state);
+    if (!ev) return;
+    const h = document.getElementById('ccMissionHudHint');
+    h.textContent = ev.mission.hintTh;
+    h.hidden = false;
+  });
+  document.getElementById('ccMissionSolveBtn')?.addEventListener('click', () => {
+    const ev = evaluateMission(activeMissionId, state);
+    if (!ev) return;
+    Object.assign(state, ev.mission.solvePatch);
+    syncControlsFromState();
+    setMode(ev.mission.solvePatch.activeMode || state.activeMode);
+  });
+
+  // Transport dock
+  document.getElementById('ccPlayBtn')?.addEventListener('click', () => setPlaying(!state.playing));
+  document.getElementById('ccSpeedBtn')?.addEventListener('click', (e) => {
+    state.speedIdx = (state.speedIdx + 1) % SPEEDS.length;
+    e.currentTarget.textContent = `${SPEEDS[state.speedIdx]}×`;
+    if (state.playing) document.getElementById('ccDockStatus').textContent = `กำลังเล่น (${SPEEDS[state.speedIdx]}×)`;
+  });
+  document.getElementById('ccResetBtn')?.addEventListener('click', () => {
+    setPlaying(false);
+    simTimeSec = 0;
+    camera3d.yawDeg = 28;
+    camera3d.pitchDeg = 30;
+    camera3d.zoom = 1.0;
+    Object.assign(state, structuredClone(DEFAULT_STATE), { activeMode: state.activeMode });
+    Object.assign(state.layers, getDefaultLayerVisibility(window.innerWidth, window.innerHeight));
+    renderSubViewBar();
+    syncContextualSidebar();
+    syncControlsFromState();
+    drawCurrent();
+  });
+
+  // 3D Orbit pointer drag for Mode 2A
+  let dragStart = null;
+  canvas?.addEventListener('pointerdown', (e) => {
+    if (state.activeMode !== 'mode2' || state.mode2SubView !== '2A') return;
+    dismissTip();
+    dragStart = { x: e.clientX, y: e.clientY, yaw: camera3d.yawDeg, pitch: camera3d.pitchDeg };
+    canvas.setPointerCapture?.(e.pointerId);
+  });
+  canvas?.addEventListener('pointermove', (e) => {
+    if (!dragStart) return;
+    camera3d.yawDeg = dragStart.yaw + (e.clientX - dragStart.x) * 0.45;
+    camera3d.pitchDeg = Math.max(8, Math.min(72, dragStart.pitch + (e.clientY - dragStart.y) * 0.35));
+    drawFrame();
+  });
+  const endDrag = () => { dragStart = null; };
+  canvas?.addEventListener('pointerup', endDrag);
+  canvas?.addEventListener('pointercancel', endDrag);
+
+  window.addEventListener('resize', () => {
+    invalidateMetrics();
+    drawCurrent();
+  });
+
+  // Watch sidebar toggle class on body so cached canvas metrics update cleanly
+  if (typeof MutationObserver === 'function') {
+    const mo = new MutationObserver(() => {
+      invalidateMetrics();
+      drawCurrent();
+    });
+    mo.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  }
+
+  // Register Service Worker
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+
+  // Initial render
+  renderSubViewBar();
+  syncContextualSidebar();
+  syncControlsFromState();
+  renderDiscoverLists();
+  drawCurrent();
+
+  window.__ccBudgetSnapshot = () => computeEnergyBudget(state);
+}

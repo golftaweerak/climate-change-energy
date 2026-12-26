@@ -1,0 +1,488 @@
+<!doctype html>
+<html lang="th" class="dark" data-color-mode="dark" data-sim-category="meteorology">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#060b19">
+  <meta name="description" content="ห้องปฏิบัติการจำลองงบประมาณพลังงานโลก 100 หน่วย ปรากฏการณ์เรือนกระจก วัฏจักรมิลานโควิตช์ วงจรป้อนกลับภูมิอากาศ และฉากทัศน์ระดับน้ำทะเล (บทที่ 9 สสวท.)">
+  <title>สมดุลพลังงานและการเปลี่ยนแปลงภูมิอากาศ — Climate &amp; Energy Budget Lab</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="./assets/icon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@500;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./share/aurora-shell.css?v=10">
+  <link rel="stylesheet" href="./styles/main.css?v=3">
+</head>
+
+<body class="cc-stage-view">
+  <a href="#panelStage" class="gg-skip-link">ข้ามไปยังภาพจำลอง</a>
+  <header class="app-header gg-topbar">
+    <div class="gg-topbar-left">
+      <button type="button" id="ggSidebarToggleBtn" class="gg-menu-pill" aria-expanded="true"
+        aria-controls="controlSidebar" aria-label="ตั้งค่า" title="ตั้งค่า">
+        <svg class="gg-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="4" y1="6" x2="20" y2="6"></line>
+          <line x1="4" y1="12" x2="20" y2="12"></line>
+          <line x1="4" y1="18" x2="20" y2="18"></line>
+        </svg>
+        <span class="gg-sr-only">ตั้งค่า</span>
+      </button>
+
+      <a href="./" class="gg-brand-title gg-brand-link">
+        <svg class="gg-brand-svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9"></circle>
+          <path d="M7 15a5 5 0 0 1 10 0"></path>
+          <path d="M12 3v3M5.6 5.6l2.1 2.1M18.4 5.6l-2.1 2.1"></path>
+        </svg>
+        <span class="brand-title">สมดุลพลังงานโลก</span>
+      </a>
+    </div>
+
+    <nav class="main-tabs gg-main-tabs" role="tablist" aria-label="โหมดการทดลอง">
+      <button type="button" class="tab-btn" role="tab" id="tabBtnMode1" aria-selected="true" data-mode="mode1">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v3M12 19v3M2 12h3M19 12h3"></path>
+        </svg>
+        <span class="gg-tab-label-desktop">สมดุล 100 หน่วย</span>
+        <span class="gg-tab-label-mobile">สมดุลพลังงาน</span>
+      </button>
+      <button type="button" class="tab-btn" role="tab" id="tabBtnMode2" aria-selected="false" data-mode="mode2">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+          <ellipse cx="12" cy="12" rx="10" ry="5" transform="rotate(-18 12 12)"></ellipse>
+          <circle cx="12" cy="12" r="2.2"></circle>
+        </svg>
+        <span class="gg-tab-label-desktop">มิลานโควิตช์</span>
+        <span class="gg-tab-label-mobile">วงโคจร</span>
+      </button>
+      <button type="button" class="tab-btn" role="tab" id="tabBtnMode3" aria-selected="false" data-mode="mode3">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+          <path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"></path>
+          <path d="M21 3v5h-5"></path>
+          <path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"></path>
+        </svg>
+        <span class="gg-tab-label-desktop">วงจรป้อนกลับ</span>
+        <span class="gg-tab-label-mobile">ป้อนกลับ</span>
+      </button>
+      <button type="button" class="tab-btn" role="tab" id="tabBtnMode4" aria-selected="false" data-mode="mode4">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+          <path d="M2 15c2.5-2.5 5-2.5 7.5 0s5 2.5 7.5 0 4-2.5 5-1.5"></path>
+          <path d="M2 19c2.5-2.5 5-2.5 7.5 0s5 2.5 7.5 0 4-2.5 5-1.5"></path>
+          <path d="M6 10l3-5 3 5"></path>
+        </svg>
+        <span class="gg-tab-label-desktop">อนาคต &amp; ระดับน้ำ</span>
+        <span class="gg-tab-label-mobile">อนาคต</span>
+      </button>
+      <button type="button" class="tab-btn" role="tab" id="tabBtnCharts" aria-selected="false" data-mode="charts">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+          <path d="M3 3v18h18"></path>
+          <path d="m7 15 4-4 4 3 5-7"></path>
+        </svg>
+        <span class="gg-tab-label-desktop">กราฟวิเคราะห์สด</span>
+        <span class="gg-tab-label-mobile">กราฟ</span>
+      </button>
+    </nav>
+
+    <div class="gg-topbar-right header-actions">
+      <button type="button" id="nightVisionBtn" class="gg-icon-btn" hidden data-disable-night-vision="true"
+        aria-hidden="true" tabindex="-1" aria-label="โหมดไฟฉายสีแดง">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="3"></circle>
+        </svg>
+      </button>
+
+      <button type="button" id="ggColorModeBtn" class="gg-icon-btn" aria-label="สลับโหมดสว่างหรือมืด" title="สลับโหมดสว่าง/มืด">
+        <svg class="gg-theme-icon-sun gg-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2M12 20v2m-7.07-14.93 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+        </svg>
+        <svg class="gg-theme-icon-moon gg-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+        </svg>
+      </button>
+
+      <button type="button" class="gg-icon-btn" id="openGuideBtn" aria-label="เปิดคู่มือการใช้งาน" title="คู่มือสรุปบทเรียน">
+        <svg class="gg-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10"></circle>
+          <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+          <path d="M12 17h.01"></path>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <aside id="controlSidebar" class="gg-aurora-sidebar" aria-label="แผงควบคุมตัวแปรภูมิอากาศ">
+    <div class="gg-aurora-surface">
+      <div class="gg-aurora-glow" aria-hidden="true"></div>
+      <div class="gg-sidebar-header">
+        <h2 class="gg-sidebar-title">ควบคุมการทดลอง</h2>
+        <button type="button" id="ggSidebarCloseBtn" class="gg-icon-btn" aria-label="ปิดแผงควบคุม">
+          <svg class="gg-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <path d="M18 6 6 18M6 6l12 12"></path>
+          </svg>
+        </button>
+      </div>
+      <div class="gg-sidebar-body">
+        <div class="cc-sb-tabs" role="tablist" aria-label="แท็บย่อยแผงควบคุม">
+          <button type="button" class="cc-sb-tab is-active" data-sb-tab="params" role="tab" aria-selected="true">ตัวแปร</button>
+          <button type="button" class="cc-sb-tab" data-sb-tab="discover" role="tab" aria-selected="false">ภารกิจ</button>
+          <button type="button" class="cc-sb-tab" data-sb-tab="layers" role="tab" aria-selected="false">แสดงผล</button>
+        </div>
+
+        <!-- Params pane (contextual per active subview) -->
+        <div class="cc-sb-pane" data-sb-pane="params">
+          <!-- Mode 1A & 1B -->
+          <div class="gg-rpg-card cc-card cc-subview-group" data-param-subview="1A,1B">
+            <h3 class="cc-card-title">งบประมาณพลังงาน &amp; เรือนกระจก</h3>
+            <label class="cc-switch-row" for="chkGhgEnabled">
+              <span>เปิดปรากฏการณ์เรือนกระจก</span>
+              <input type="checkbox" id="chkGhgEnabled" checked>
+            </label>
+            <div class="cc-field">
+              <div class="cc-field-head"><label for="slCo2">คาร์บอนไดออกไซด์ (CO₂)</label><span class="cc-val" id="slCo2Val">280 ppm</span></div>
+              <input type="range" id="slCo2" min="280" max="800" step="10" value="280">
+            </div>
+            <div class="cc-field">
+              <div class="cc-field-head"><label for="slCh4">มีเทน (CH₄)</label><span class="cc-val" id="slCh4Val">720 ppb</span></div>
+              <input type="range" id="slCh4" min="720" max="2600" step="20" value="720">
+            </div>
+            <div class="cc-field">
+              <div class="cc-field-head"><label for="slAlbedo">อัลบีโดพื้นผิวโลก</label><span class="cc-val" id="slAlbedoVal">0.13</span></div>
+              <input type="range" id="slAlbedo" min="0.05" max="0.85" step="0.01" value="0.13">
+            </div>
+            <div class="cc-field">
+              <div class="cc-field-head"><label for="slCloud">ปริมาณเมฆ</label><span class="cc-val" id="slCloudVal">50%</span></div>
+              <input type="range" id="slCloud" min="0" max="100" step="1" value="50">
+            </div>
+            <div class="cc-field">
+              <div class="cc-field-head"><label for="slAerosol">ละอองลอย (สะท้อนคลื่นสั้น)</label><span class="cc-val" id="slAerosolVal">15%</span></div>
+              <input type="range" id="slAerosol" min="0" max="100" step="1" value="15">
+            </div>
+          </div>
+
+          <!-- Mode 2A -->
+          <div class="gg-rpg-card cc-card cc-subview-group" data-param-subview="2A" hidden>
+            <h3 class="cc-card-title">วัฏจักรมิลานโควิตช์</h3>
+            <div class="cc-field">
+              <div class="cc-field-head"><label for="slEcc">ความรีวงโคจร (e)</label><span class="cc-val" id="slEccVal">0.017</span></div>
+              <input type="range" id="slEcc" min="0.005" max="0.058" step="0.001" value="0.017">
+            </div>
+            <div class="cc-field">
+              <div class="cc-field-head"><label for="slObliq">มุมเอียงแกนโลก (ε)</label><span class="cc-val" id="slObliqVal">23.4°</span></div>
+              <input type="range" id="slObliq" min="0" max="30" step="0.1" value="23.4">
+            </div>
+            <div class="cc-field">
+              <div class="cc-field-head"><label for="slPrec">การส่ายแกนหมุน (0°=ดาวเหนือ, 180°=ดาวเวกา)</label><span class="cc-val" id="slPrecVal">0°</span></div>
+              <input type="range" id="slPrec" min="0" max="360" step="5" value="0">
+            </div>
+            <button type="button" class="cc-seg-btn" id="btnResetCam2A" style="width:100%;">รีเซ็ตมุมกล้อง 3 มิติ</button>
+          </div>
+
+          <!-- Mode 2B -->
+          <div class="gg-rpg-card cc-card cc-subview-group" data-param-subview="2B" hidden>
+            <h3 class="cc-card-title">ภูเขาไฟระเบิด &amp; ทวีปเลื่อน</h3>
+            <div class="cc-seg">
+              <button type="button" class="cc-seg-btn is-active" data-m2b-focus="volcano">ภูเขาไฟ SO₂</button>
+              <button type="button" class="cc-seg-btn" data-m2b-focus="tectonic">แผ่นธรณีเลื่อน</button>
+            </div>
+            <div id="ccVolcanoControls">
+              <div class="cc-field">
+                <div class="cc-field-head"><label for="slSo2">ปริมาณแก๊ส SO₂ ที่ปล่อย</label><span class="cc-val" id="slSo2Val">20 Mt</span></div>
+                <input type="range" id="slSo2" min="0" max="60" step="2" value="20">
+              </div>
+              <div class="cc-field">
+                <div class="cc-field-head"><label for="slVolYear">เวลาหลังปะทุ</label><span class="cc-val" id="slVolYearVal">1.2 ปี</span></div>
+                <input type="range" id="slVolYear" min="0" max="5" step="0.1" value="1.2">
+              </div>
+            </div>
+            <div id="ccTectonicControls" hidden>
+              <div class="cc-seg">
+                <button type="button" class="cc-seg-btn is-active" data-tectonic="modern">ทวีปปัจจุบัน</button>
+                <button type="button" class="cc-seg-btn" data-tectonic="pangaea">มหาทวีปพันเจีย</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Mode 3A: Ice-Albedo, Water Vapor & Permafrost -->
+          <div class="gg-rpg-card cc-card cc-subview-group" data-param-subview="3A" hidden>
+            <h3 class="cc-card-title">น้ำแข็ง ไอน้ำ &amp; เพอร์มาฟรอสต์</h3>
+            <div class="cc-field">
+              <div class="cc-field-head"><label for="slBaseForcing">แรงกระตุ้นเริ่มต้น (ΔF)</label><span class="cc-val" id="slBaseForcingVal">3.7 W/m²</span></div>
+              <input type="range" id="slBaseForcing" min="1.0" max="8.5" step="0.1" value="3.7">
+            </div>
+            <label class="cc-switch-row" for="chkFbPlanck">
+              <span>ป้อนกลับต้านหลัก (Planck σT⁴)</span>
+              <input type="checkbox" id="chkFbPlanck" checked>
+            </label>
+            <label class="cc-switch-row" for="chkFbIce">
+              <span>เปิดวงจรน้ำแข็ง–อัลบีโด</span>
+              <input type="checkbox" id="chkFbIce" checked>
+            </label>
+            <label class="cc-switch-row" for="chkFbWv">
+              <span>เปิดวงจรไอน้ำ</span>
+              <input type="checkbox" id="chkFbWv" checked>
+            </label>
+            <label class="cc-switch-row" for="chkFbPf">
+              <span>เปิดเพอร์มาฟรอสต์คาย CH₄</span>
+              <input type="checkbox" id="chkFbPf" checked>
+            </label>
+            <div class="cc-field">
+              <div class="cc-field-head"><label for="slIceGain">กำลังน้ำแข็ง–อัลบีโด</label><span class="cc-val" id="slIceGainVal">0.35</span></div>
+              <input type="range" id="slIceGain" min="0" max="1" step="0.05" value="0.35">
+            </div>
+            <div class="cc-field">
+              <div class="cc-field-head"><label for="slWvGain">กำลังป้อนกลับไอน้ำ</label><span class="cc-val" id="slWvGainVal">1.15</span></div>
+              <input type="range" id="slWvGain" min="0" max="1.6" step="0.05" value="1.15">
+            </div>
+            <div class="cc-field">
+              <div class="cc-field-head"><label for="slPfGain">กำลังเพอร์มาฟรอสต์คาย CH₄</label><span class="cc-val" id="slPfGainVal">0.18</span></div>
+              <input type="range" id="slPfGain" min="0" max="0.6" step="0.02" value="0.18">
+            </div>
+          </div>
+
+          <!-- Mode 3B: Low Clouds vs High Cirrus -->
+          <div class="gg-rpg-card cc-card cc-subview-group" data-param-subview="3B" hidden>
+            <h3 class="cc-card-title">เมฆชั้นต่ำ vs เมฆชั้นสูง (เซอร์รัส)</h3>
+            <div class="cc-field">
+              <div class="cc-field-head"><label for="slLowCloud">เมฆชั้นต่ำ 1–2 km (เย็นลง)</label><span class="cc-val" id="slLowCloudVal">50%</span></div>
+              <input type="range" id="slLowCloud" min="0" max="100" step="5" value="50">
+            </div>
+            <div class="cc-field">
+              <div class="cc-field-head"><label for="slHighCirrus">เมฆสูงเซอร์รัส 9–12 km (อุ่นขึ้น)</label><span class="cc-val" id="slHighCirrusVal">30%</span></div>
+              <input type="range" id="slHighCirrus" min="0" max="100" step="5" value="30">
+            </div>
+          </div>
+
+          <!-- Mode 4A: SSP Scenarios & Ocean Acidification -->
+          <div class="gg-rpg-card cc-card cc-subview-group" data-param-subview="4A" hidden>
+            <h3 class="cc-card-title">ฉากทัศน์ &amp; มหาสมุทรเป็นกรด</h3>
+            <div class="cc-field">
+              <label for="selSsp" class="cc-field-head">เส้นทางฉากทัศน์</label>
+              <select id="selSsp" class="cc-select">
+                <option value="ssp119">SSP1-1.9 (ปล่อยสุทธิศูนย์)</option>
+                <option value="ssp245" selected>SSP2-4.5 (ปานกลาง)</option>
+                <option value="ssp370">SSP3-7.0 (ปล่อยสูง)</option>
+                <option value="ssp585">SSP5-8.5 (ปล่อยสูงมาก)</option>
+                <option value="custom">กำหนดนโยบายเอง</option>
+              </select>
+            </div>
+            <div class="cc-field">
+              <div class="cc-field-head"><label for="slYear">ปี ค.ศ.</label><span class="cc-val" id="slYearVal">2025</span></div>
+              <input type="range" id="slYear" min="1850" max="2100" step="1" value="2025">
+            </div>
+            <div id="ccCustomPolicyBox" hidden>
+              <div class="cc-field">
+                <div class="cc-field-head"><label for="slEmissionCut">ลดการปล่อยแก๊สเรือนกระจก</label><span class="cc-val" id="slEmissionCutVal">40%</span></div>
+                <input type="range" id="slEmissionCut" min="0" max="100" step="5" value="40">
+              </div>
+              <div class="cc-field">
+                <div class="cc-field-head"><label for="slForestSink">พื้นที่ป่าไม้ดูดซับคาร์บอน</label><span class="cc-val" id="slForestSinkVal">35%</span></div>
+                <input type="range" id="slForestSink" min="0" max="100" step="5" value="35">
+              </div>
+            </div>
+          </div>
+
+          <!-- Mode 4B: Archimedes Sea Ice vs Land Ice & Gulf of Thailand -->
+          <div class="gg-rpg-card cc-card cc-subview-group" data-param-subview="4B" hidden>
+            <h3 class="cc-card-title">อาร์คิมิดีส &amp; ชายฝั่งอ่าวไทย</h3>
+            <div class="cc-field">
+              <div class="cc-field-head"><label for="slSeaIce">น้ำแข็งลอยน้ำในทะเลละลาย</label><span class="cc-val" id="slSeaIceVal">40%</span></div>
+              <input type="range" id="slSeaIce" min="0" max="100" step="5" value="40">
+            </div>
+            <div class="cc-field">
+              <div class="cc-field-head"><label for="slLandIce">พืดน้ำแข็งบนแผ่นดินละลาย</label><span class="cc-val" id="slLandIceVal">25%</span></div>
+              <input type="range" id="slLandIce" min="0" max="100" step="5" value="25">
+            </div>
+            <div class="cc-field">
+              <div class="cc-field-head"><span>อุณหภูมิที่เพิ่ม (ΔT)</span><span class="cc-val" id="ccSlrDtVal">+1.3°C</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Discover pane (Missions + Quick Study Scenarios) -->
+        <div class="cc-sb-pane" data-sb-pane="discover" hidden>
+          <div class="gg-rpg-card cc-card">
+            <h3 class="cc-card-title">ภารกิจทดลอง (บทที่ 9)</h3>
+            <div id="ccMissionProgress" style="font-size:0.78rem;color:var(--accent);margin-bottom:8px;">ผ่านแล้ว 0/8 ภารกิจ</div>
+            <div id="ccMissionList"></div>
+          </div>
+          <div class="gg-rpg-card cc-card">
+            <h3 class="cc-card-title">กรณีศึกษาด่วน</h3>
+            <div id="ccPresetList"></div>
+          </div>
+        </div>
+
+        <!-- Layers pane (synced with Display popover) -->
+        <div class="cc-sb-pane" data-sb-pane="layers" hidden>
+          <div class="gg-rpg-card cc-card">
+            <h3 class="cc-card-title">ตั้งค่าการแสดงผล</h3>
+            <label class="cc-switch-row" for="sbChkSec">
+              <span>แสดงป้ายกำกับรอง</span>
+              <input type="checkbox" id="sbChkSec" data-layer-sync="showSecondaryLabels">
+            </label>
+            <label class="cc-switch-row" for="sbChkVals">
+              <span>แสดงตัวเลขบนลำแสง</span>
+              <input type="checkbox" id="sbChkVals" data-layer-sync="showValues" checked>
+            </label>
+            <label class="cc-switch-row" for="sbChkBack" data-layer-mode="mode1">
+              <span>รังสีแผ่ย้อนกลับจากเรือนกระจก</span>
+              <input type="checkbox" id="sbChkBack" data-layer-sync="showBackRadiation" checked>
+            </label>
+          </div>
+        </div>
+
+        <div id="ggLabSwitcherSlot" class="gg-lab-switcher-slot"></div>
+      </div>
+    </div>
+  </aside>
+
+  <main class="gg-workspace-main">
+    <section id="panelStage" class="cc-tab-panel cc-stage-panel" role="tabpanel">
+      <h1 class="gg-sr-only">สมดุลพลังงานและการเปลี่ยนแปลงภูมิอากาศ</h1>
+      <div class="cc-canvas-wrap" id="ccCanvasWrap">
+        <canvas id="ccCanvas" role="img" tabindex="0" aria-label="แผนภาพจำลองสมดุลพลังงานและการเปลี่ยนแปลงภูมิอากาศ"></canvas>
+      </div>
+
+      <div class="cc-stage-top">
+        <div class="cc-toolbar-pill" id="ccSubViewBar" role="toolbar" aria-label="มุมมองย่อย"></div>
+        <div class="cc-toolbar-pill">
+          <button type="button" class="cc-chip-btn" id="ccDisplayBtn" aria-expanded="false" aria-controls="ccDisplayPopover">
+            <span>แสดงผล</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left:3px;" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+          </button>
+          <span class="cc-sep cc-split-btn" aria-hidden="true"></span>
+          <button type="button" class="cc-chip-btn cc-split-btn" id="ccSplitBtn" aria-pressed="false" title="เปิดภาพจำลองคู่กราฟวิเคราะห์สด 50:50">
+            <span>จอคู่ 50:50</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="cc-mech-bar" id="ccMechanismBar">
+        <div class="cc-mech-head">
+          <strong id="ccMechTitle">งบประมาณพลังงานโลก 100 หน่วย</strong>
+          <div class="cc-mech-actions">
+            <button type="button" class="cc-mini-btn" id="ccMechToggleBtn" aria-expanded="true">ย่อ</button>
+          </div>
+        </div>
+        <div class="cc-mech-body" id="ccMechBody" aria-live="polite">กำลังคำนวณ...</div>
+      </div>
+
+      <div class="cc-mission-hud" id="ccMissionHud" hidden role="region" aria-label="เช็กลิสต์ภารกิจสด">
+        <div class="cc-mech-head">
+          <div>
+            <strong id="ccMissionHudTitle">ภารกิจ</strong>
+            <span id="ccMissionHudBadge" class="cc-mission-badge" aria-live="polite">0/3</span>
+          </div>
+          <button type="button" class="cc-mini-btn" id="ccMissionHudCloseBtn" aria-label="ปิดภารกิจ">ปิด</button>
+        </div>
+        <p id="ccMissionHudGoal" class="cc-mission-goal"></p>
+        <ul id="ccMissionHudChecks" class="cc-mission-checks"></ul>
+        <p id="ccMissionHudHint" class="cc-mission-hint" hidden></p>
+        <div class="cc-mission-actions">
+          <button type="button" class="cc-mini-btn" id="ccMissionHintBtn">คำใบ้</button>
+          <button type="button" class="cc-mini-btn is-accent" id="ccMissionSolveBtn">ตั้งค่าเฉลย</button>
+        </div>
+      </div>
+
+      <div class="cc-first-tip" id="ccFirstTimeTip" hidden role="status">
+        <span>สลับมุมมองด้านบน • กดเล่นดูโฟตอน • ลากหมุนวงโคจร 3 มิติ</span>
+        <button type="button" id="ccTipCloseBtn" class="cc-tip-close" aria-label="ซ่อนคำแนะนำ">×</button>
+      </div>
+
+      <div class="cc-dock-wrap">
+        <div class="cc-dock" id="ccControlDock">
+          <button type="button" class="cc-dock-btn is-primary" id="ccPlayBtn" aria-pressed="false" aria-label="เล่นหรือหยุดแอนิเมชัน">
+            <svg class="cc-icon-play" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <polygon points="6 4 20 12 6 20 6 4"></polygon>
+            </svg>
+            <svg class="cc-icon-pause" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <rect x="6" y="4" width="4" height="16"></rect>
+              <rect x="14" y="4" width="4" height="16"></rect>
+            </svg>
+          </button>
+          <button type="button" class="cc-dock-btn" id="ccSpeedBtn" title="ความเร็วแอนิเมชัน">1×</button>
+          <span class="cc-dock-status" id="ccDockStatus" aria-live="polite">หยุดนิ่ง</span>
+          <button type="button" class="cc-dock-btn" id="ccResetBtn" aria-label="รีเซ็ตค่าเริ่มต้น">รีเซ็ต</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="panelCharts" class="cc-tab-panel cc-charts-panel" role="tabpanel" hidden>
+      <div class="cc-charts-header">
+        <h2>กราฟวิเคราะห์ข้อมูลสด (เส้นประ = ค่าอ้างอิงพื้นฐาน)</h2>
+        <p>อัปเดตทันทีตามตัวแปรที่ปรับทั้ง 4 โหมด</p>
+      </div>
+      <div class="cc-chart-grid">
+        <article class="cc-chart-card">
+          <h2>งบประมาณพลังงาน 100 หน่วย</h2>
+          <p>แท่งสี = ค่าปัจจุบัน • เส้นประ = สมดุลก่อนยุคอุตสาหกรรม (30 / 70)</p>
+          <canvas id="ccChartBudget" class="cc-chart-canvas" role="img" aria-label="กราฟงบประมาณพลังงาน 100 หน่วย"></canvas>
+        </article>
+        <article class="cc-chart-card">
+          <h2>รังสีฤดูร้อน 65°N &amp; ภูเขาไฟระเบิด</h2>
+          <p>แสดงวัฏจักรมิลานโควิตช์ 0–100 พันปี หรืออุณหภูมิหลังปะทุ SO₂ 0–5 ปี</p>
+          <canvas id="ccChartMilankovitch" class="cc-chart-canvas" role="img" aria-label="กราฟมิลานโควิตช์และภูเขาไฟ"></canvas>
+        </article>
+        <article class="cc-chart-card">
+          <h2>อัตราขยายวงจรป้อนกลับภูมิอากาศ</h2>
+          <p>สีฟ้า = ต้าน/เย็นลง • สีแดง = เสริม/อุ่นขึ้น (W/(m²·K))</p>
+          <canvas id="ccChartFeedbacks" class="cc-chart-canvas" role="img" aria-label="กราฟวงจรป้อนกลับภูมิอากาศ"></canvas>
+        </article>
+        <article class="cc-chart-card">
+          <h2>คาดการณ์อุณหภูมิ SSP ค.ศ. 1850–2100</h2>
+          <p>เปรียบเทียบ SSP1-1.9, SSP2-4.5, SSP3-7.0 และ SSP5-8.5</p>
+          <canvas id="ccChartSSP" class="cc-chart-canvas" role="img" aria-label="กราฟฉากทัศน์ SSP"></canvas>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <div id="ccDisplayPopover" class="cc-popover" hidden role="dialog" aria-label="ตั้งค่าการแสดงผล">
+    <div class="cc-popover-head">
+      <h3>แสดงผลบนแผนภาพ</h3>
+      <button type="button" class="cc-icon-close" id="ccDisplayCloseBtn" aria-label="ปิด">×</button>
+    </div>
+    <label class="cc-switch-row" for="popChkSec">
+      <span>แสดงป้ายกำกับรอง</span>
+      <input type="checkbox" id="popChkSec" data-layer-sync="showSecondaryLabels">
+    </label>
+    <label class="cc-switch-row" for="popChkVals">
+      <span>แสดงตัวเลขบนลำแสง</span>
+      <input type="checkbox" id="popChkVals" data-layer-sync="showValues" checked>
+    </label>
+    <label class="cc-switch-row" for="popChkBack" data-layer-mode="mode1">
+      <span>รังสีแผ่ย้อนกลับจากเรือนกระจก</span>
+      <input type="checkbox" id="popChkBack" data-layer-sync="showBackRadiation" checked>
+    </label>
+  </div>
+
+  <dialog id="guideDialog" class="cc-guide-dialog" aria-labelledby="guideDialogTitle">
+    <div class="cc-guide-head">
+      <h2 id="guideDialogTitle">คู่มือสมดุลพลังงานและการเปลี่ยนแปลงภูมิอากาศ (ว30162 บทที่ 9)</h2>
+      <form method="dialog"><button type="submit" class="cc-icon-close" aria-label="ปิดคู่มือ">×</button></form>
+    </div>
+    <p style="font-size:0.86rem;line-height:1.6;">ห้องทดลองนี้สรุปหลักการสมดุลพลังงานโลก 100 หน่วย ปรากฏการณ์เรือนกระจก วัฏจักรมิลานโควิตช์ ปัจจัยธรณีธรรมชาติ วงจรป้อนกลับ และฉากทัศน์อนาคต</p>
+    <ul style="font-size:0.84rem;line-height:1.65;">
+      <li><strong>สมดุล 100 หน่วย:</strong> สะท้อนรวม 30 (อากาศ 6 + เมฆ 20 + ผิว 4) ดูดกลืนรวม 70 (อากาศ 19 + ผิว 51)</li>
+      <li><strong>มิลานโควิตช์:</strong> ความรี (100,000 ปี), แกนเอียง (41,000 ปี), การส่ายแกน (26,000 ปี ชี้ดาวเหนือ vs ดาวเวกา)</li>
+      <li><strong>ระดับน้ำทะเล:</strong> น้ำแข็งลอยน้ำในทะเลละลายเพิ่มระดับน้ำโดยตรง = 0.0 mm ตามหลักอาร์คิมิดีส</li>
+    </ul>
+    <form method="dialog" style="text-align:right;"><button type="submit" class="cc-chip-btn is-active" autofocus>เข้าใจแล้ว</button></form>
+  </dialog>
+
+  <script type="module">
+    import { initAuroraSidebar, toggleColorMode } from './share/aurora-sidebar.js?v=10';
+    import { initClimateApp } from './js/app.js?v=3';
+    initClimateApp({ initAuroraSidebar, toggleColorMode });
+  </script>
+</body>
+
+</html>
