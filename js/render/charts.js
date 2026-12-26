@@ -2,10 +2,10 @@
  * Live Analytical Charts Renderer (4 Cards with Dashed Reference Baselines)
  */
 
-import { computeEnergyBudget, BASELINE_PARAMS } from '../core/physics-energy-budget.js?v=5';
-import { computeMilankovitchSeries, computeVolcanoSeries } from '../core/physics-milankovitch.js?v=5';
-import { computeFeedbackSystem } from '../core/physics-feedbacks.js?v=5';
-import { computeScenarioSeries, SSP_PROFILES } from '../core/physics-scenarios-slr.js?v=5';
+import { computeEnergyBudget, BASELINE_PARAMS } from '../core/physics-energy-budget.js?v=6';
+import { computeMilankovitchSeries, computeVolcanoSeries, computeIceCore800KyrSeries } from '../core/physics-milankovitch.js?v=6';
+import { computeFeedbackSystem } from '../core/physics-feedbacks.js?v=6';
+import { computeScenarioSeries, SSP_PROFILES } from '../core/physics-scenarios-slr.js?v=6';
 
 function prepCanvas(canvas, isDark) {
   if (!canvas) return null;
@@ -81,6 +81,34 @@ function drawMilankovitchChart(canvas, state, isDark) {
   const pad = { l: 44, r: 16, t: 18, b: 30 };
   const pw = w - pad.l - pad.r;
   const ph = h - pad.t - pad.b;
+
+  if (state.mode2SubView === '2C') {
+    const ice = computeIceCore800KyrSeries(80);
+    ctx.strokeStyle = grid;
+    for (let i = 0; i <= 4; i += 1) {
+      const gy = pad.t + (i / 4) * ph;
+      ctx.beginPath(); ctx.moveTo(pad.l, gy); ctx.lineTo(w - pad.r, gy); ctx.stroke();
+    }
+    ctx.strokeStyle = '#10b981'; ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ice.forEach((d, i) => {
+      const px = pad.l + (d.kyr / 800) * pw;
+      const py = pad.t + ph - ((d.co2Ppm - 160) / 150) * ph;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    });
+    ctx.stroke();
+    ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ice.forEach((d, i) => {
+      const px = pad.l + (d.kyr / 800) * pw;
+      const py = pad.t + ph - ((d.deltaTC + 10) / 14) * ph;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    });
+    ctx.stroke();
+    ctx.fillStyle = ink; ctx.font = '500 10px Sarabun, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('แท่งน้ำแข็ง 0–800 พันปีก่อน: CO₂ (เขียว) vs ΔT (ส้ม)', w / 2, h - 10);
+    return;
+  }
 
   if (state.mode2SubView === '2B' && state.mode2BFocus === 'volcano') {
     const minT = Math.min(-0.8, ...volSeries.map((d) => d.deltaTC)) - 0.1;

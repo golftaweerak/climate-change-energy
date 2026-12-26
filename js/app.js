@@ -5,16 +5,16 @@
  * Contextual Sidebar Controls & Offline PWA Registration.
  */
 
-import { computeEnergyBudget } from './core/physics-energy-budget.js?v=5';
-import { computeScenarioAtYear } from './core/physics-scenarios-slr.js?v=5';
-import { QUICK_SCENARIOS, getActiveParamSubview, computeDynamicMechanismSummary } from './core/scenarios.js?v=5';
-import { LAB_MISSIONS, evaluateMission } from './core/missions.js?v=5';
-import { drawStaticBackdrop, getDefaultLayerVisibility } from './render/backdrop.js?v=5';
-import { renderMode1Radiation } from './render/mode1-energy-budget.js?v=5';
-import { renderMode2Milankovitch } from './render/mode2-milankovitch.js?v=5';
-import { renderMode3Feedbacks } from './render/mode3-feedbacks.js?v=5';
-import { renderMode4ScenariosSlr } from './render/mode4-scenarios-slr.js?v=5';
-import { renderLiveCharts } from './render/charts.js?v=5';
+import { computeEnergyBudget } from './core/physics-energy-budget.js?v=6';
+import { computeScenarioAtYear } from './core/physics-scenarios-slr.js?v=6';
+import { QUICK_SCENARIOS, getActiveParamSubview, computeDynamicMechanismSummary } from './core/scenarios.js?v=6';
+import { LAB_MISSIONS, evaluateMission } from './core/missions.js?v=6';
+import { drawStaticBackdrop, getDefaultLayerVisibility } from './render/backdrop.js?v=6';
+import { renderMode1Radiation } from './render/mode1-energy-budget.js?v=6';
+import { renderMode2Milankovitch } from './render/mode2-milankovitch.js?v=6';
+import { renderMode3Feedbacks } from './render/mode3-feedbacks.js?v=6';
+import { renderMode4ScenariosSlr } from './render/mode4-scenarios-slr.js?v=6';
+import { renderLiveCharts } from './render/charts.js?v=6';
 import { loadGeoData } from '../share/realworld/cartography-engine.js?v=10';
 import { disposeGlobeEngine } from '../share/realworld/globe-engine.js?v=10';
 import { disposeClimateDioramaEngine } from '../share/realworld/climate-diorama-engine.js?v=10';
@@ -30,7 +30,8 @@ const SUB_VIEWS = {
   ],
   mode2: [
     { key: '2A', label: 'มิลานโควิตช์ 3 มิติ' },
-    { key: '2B', label: 'ภูเขาไฟ & ทวีปเลื่อน' }
+    { key: '2B', label: 'ภูเขาไฟ & ทวีปเลื่อน' },
+    { key: '2C', label: 'จุดมืด & บรรพภูมิอากาศ' }
   ],
   mode3: [
     { key: '3A', label: 'น้ำแข็ง ไอน้ำ & เพอร์มาฟรอสต์' },
@@ -63,6 +64,10 @@ const DEFAULT_STATE = {
   so2Mt: 20,
   volcanoYear: 1.2,
   tectonicMode: 'modern',
+  sunspotNumber: 95,
+  maunderMode: false,
+  paleoProxy: 'ice-core',
+  paleoKyr: 20,
   baseForcingWm2: 3.7,
   enablePlanck: true,
   enableIceAlbedo: true,
@@ -415,6 +420,12 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
     bindVal('slPrec', state.precessionDeg, 'slPrecVal', `${state.precessionDeg}°`);
     bindVal('slSo2', state.so2Mt, 'slSo2Val', `${state.so2Mt} Mt`);
     bindVal('slVolYear', state.volcanoYear, 'slVolYearVal', `${Number(state.volcanoYear).toFixed(1)} ปี`);
+    bindVal('slSunspots', state.sunspotNumber, 'slSunspotsVal', `${state.sunspotNumber}`);
+    bindChk('chkMaunderMin', state.maunderMode);
+    bindVal('slPaleoKyr', state.paleoKyr, 'slPaleoKyrVal', `${state.paleoKyr} kyr`);
+    document.querySelectorAll('[data-paleo-proxy]').forEach((b) => b.classList.toggle('is-active', b.getAttribute('data-paleo-proxy') === state.paleoProxy));
+    const spEl = document.getElementById('slSunspots');
+    if (spEl) spEl.disabled = Boolean(state.maunderMode);
 
     bindVal('slBaseForcing', state.baseForcingWm2, 'slBaseForcingVal', `${Number(state.baseForcingWm2).toFixed(1)} W/m²`);
     bindChk('chkFbPlanck', state.enablePlanck);
@@ -571,6 +582,21 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
   onRange('slPrec', 'precessionDeg', (v) => `${v}°`);
   onRange('slSo2', 'so2Mt', (v) => `${v} Mt`);
   onRange('slVolYear', 'volcanoYear', (v) => `${Number(v).toFixed(1)} ปี`);
+  onRange('slSunspots', 'sunspotNumber', (v) => `${v}`);
+  onRange('slPaleoKyr', 'paleoKyr', (v) => `${v} kyr`);
+  document.getElementById('chkMaunderMin')?.addEventListener('change', (e) => {
+    state.maunderMode = e.target.checked;
+    const spEl = document.getElementById('slSunspots');
+    if (spEl) spEl.disabled = state.maunderMode;
+    drawCurrent();
+  });
+  document.querySelectorAll('[data-paleo-proxy]').forEach((b) => {
+    b.addEventListener('click', () => {
+      state.paleoProxy = b.getAttribute('data-paleo-proxy');
+      syncControlsFromState();
+      drawCurrent();
+    });
+  });
 
   onRange('slBaseForcing', 'baseForcingWm2', (v) => `${Number(v).toFixed(1)} W/m²`);
   onChk('chkFbPlanck', 'enablePlanck');

@@ -3,8 +3,15 @@
  * Strictly ZERO ctx.roundRect calls on the stage canvas (Zero Pill-Badge Rule).
  */
 
-import { computeMilankovitchState, computeVolcanoImpact, computeTectonicClimate } from '../core/physics-milankovitch.js?v=5';
-import { getCleanLabelColors, flushCleanLabels, drawCleanLabel, getSoftCloudStamp } from './backdrop.js?v=5';
+import {
+  computeMilankovitchState,
+  computeVolcanoImpact,
+  computeTectonicClimate,
+  computeSolarCycleState,
+  computeIceCore800KyrSeries,
+  computePaleoProxyState
+} from '../core/physics-milankovitch.js?v=6';
+import { getCleanLabelColors, flushCleanLabels, drawCleanLabel, getSoftCloudStamp } from './backdrop.js?v=6';
 import { renderRealWorldGlobe } from '../../share/realworld/globe-engine.js?v=10';
 import { drawWorldBasemap, clipToProjectionSphere, isPointOnWorldLand } from '../../share/realworld/cartography-engine.js?v=10';
 import { StreamlineField2D } from '../../share/realworld/flow-streamlines.js?v=10';
@@ -475,7 +482,209 @@ function render2BTectonic(ctx, stageRect, state, opts) {
   return { tec, droppedLabels: 0, pillRects: 0 };
 }
 
+function render2CSunspotAndPaleo(ctx, stageRect, state, timeSec, opts) {
+  const isDark = opts.isDark !== false;
+  const pal = getCleanLabelColors(isDark);
+  const sol = computeSolarCycleState({ sunspotNumber: state.sunspotNumber ?? 95, maunderMode: state.maunderMode });
+  const proxy = computePaleoProxyState({ proxyType: state.paleoProxy || 'ice-core', sampleKyr: state.paleoKyr ?? 20 });
+  const { x, y, w, h } = stageRect;
+  const narrow = w < 640;
+  const anim = state.playing ? timeSec : 0.25;
+
+  // Layout: split horizontally on desktop, vertically stacked on portrait mobile
+  const sunBox = narrow
+    ? { x: x + 12, y: y + 24, w: w - 24, h: h * 0.42 }
+    : { x: x + 16, y: y + 26, w: w * 0.42, h: h - 42 };
+  const paleoBox = narrow
+    ? { x: x + 12, y: sunBox.y + sunBox.h + 12, w: w - 24, h: h * 0.47 }
+    : { x: sunBox.x + sunBox.w + 18, y: y + 26, w: x + w - (sunBox.x + sunBox.w + 34), h: h - 42 };
+
+  // --- LEFT: Procedural Solar Photosphere + Sunspots + Faculae + Forcing Comparison Bar ---
+  const sunCx = sunBox.x + sunBox.w * 0.5;
+  const sunR = narrow
+    ? Math.max(36, Math.min(sunBox.w * 0.34, sunBox.h * 0.30))
+    : Math.max(36, Math.min(sunBox.w * 0.30, sunBox.h * 0.25));
+  const sunCy = sunBox.y + sunR + (narrow ? 12 : 6);
+  ctx.save();
+  const sHalo = ctx.createRadialGradient(sunCx, sunCy, sunR * 0.72, sunCx, sunCy, sunR * 1.38);
+  sHalo.addColorStop(0, 'rgba(251, 146, 60, 0.52)');
+  sHalo.addColorStop(1, 'rgba(251, 146, 60, 0)');
+  ctx.fillStyle = sHalo;
+  ctx.beginPath(); ctx.arc(sunCx, sunCy, sunR * 1.38, 0, Math.PI * 2); ctx.fill();
+
+  const sBody = ctx.createRadialGradient(sunCx - sunR * 0.16, sunCy - sunR * 0.16, sunR * 0.08, sunCx, sunCy, sunR);
+  sBody.addColorStop(0, '#fef08a');
+  sBody.addColorStop(0.58, '#f59e0b');
+  sBody.addColorStop(0.88, '#ea580c');
+  sBody.addColorStop(1, '#9a3412');
+  ctx.fillStyle = sBody;
+  ctx.beginPath(); ctx.arc(sunCx, sunCy, sunR, 0, Math.PI * 2); ctx.fill();
+
+  // Clip granulation, bright faculae & dark sunspot pairs (umbra/penumbra) strictly inside photosphere
+  ctx.save();
+  ctx.beginPath(); ctx.arc(sunCx, sunCy, sunR - 1, 0, Math.PI * 2); ctx.clip();
+  const nPairs = Math.round((sol.sunspotNumber / 220) * 14);
+  for (let i = 0; i < nPairs; i += 1) {
+    const lon = (((i * 0.6180339887) + anim * 0.04) % 1) * 1.6 - 0.8;
+    const lat = (i % 2 === 0 ? 1 : -1) * (0.20 + ((i * 0.37) % 1) * 0.28);
+    const sx = sunCx + lon * sunR * 0.88;
+    const sy = sunCy + lat * sunR * 0.82;
+    const spR = 3.2 + (i % 3) * 1.9;
+    // Bright faculae ring around active region
+    ctx.fillStyle = 'rgba(254, 249, 195, 0.55)';
+    ctx.beginPath(); ctx.ellipse(sx, sy, spR * 2.1, spR * 1.4, 0, 0, Math.PI * 2); ctx.fill();
+    // Penumbra
+    ctx.fillStyle = '#9a3412';
+    ctx.beginPath(); ctx.ellipse(sx, sy, spR * 1.25, spR * 1.0, 0.2, 0, Math.PI * 2); ctx.fill();
+    // Umbra core
+    ctx.fillStyle = '#29150e';
+    ctx.beginPath(); ctx.ellipse(sx, sy, spR * 0.62, spR * 0.52, 0.2, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+
+  // Honest 0-based forcing comparison bar (Solar swing ~0.15 W/m² vs Anthropogenic GHG +2.72 W/m²)
+  const barTop = sunCy + sunR + (narrow ? 18 : 22);
+  const barW = Math.max(96, sunBox.w - 40);
+  const barX = sunBox.x + 20;
+  const maxF = 3.0;
+  const solW = Math.max(3, (Math.abs(sol.solarForcingWm2) / maxF) * barW);
+  const ghgW = (sol.anthroForcingWm2 / maxF) * barW;
+  ctx.fillStyle = isDark ? 'rgba(148,163,184,0.16)' : 'rgba(15,23,42,0.10)';
+  ctx.fillRect(barX, barTop, barW, 13);
+  ctx.fillStyle = '#f59e0b';
+  ctx.fillRect(barX, barTop, solW, 13);
+  ctx.fillStyle = isDark ? 'rgba(148,163,184,0.16)' : 'rgba(15,23,42,0.10)';
+  ctx.fillRect(barX, barTop + 30, barW, 13);
+  ctx.fillStyle = '#ef4444';
+  ctx.fillRect(barX, barTop + 30, ghgW, 13);
+  ctx.restore();
+
+  // --- RIGHT: Paleoclimate Proxy Specimen + Synced 800 kyr Ice-Core Curve ---
+  const chartH = Math.min(120, paleoBox.h * 0.44);
+  const specH = Math.max(66, paleoBox.h - chartH - 36);
+  const specY = paleoBox.y + 8;
+
+  ctx.save();
+  if (proxy.proxyType === 'ice-core') {
+    // Translucent stratified polar ice core with trapped ancient gas bubbles
+    const coreX = paleoBox.x + 24;
+    const coreW = paleoBox.w - 48;
+    const coreH = Math.min(54, specH * 0.68);
+    const cy0 = specY + (specH - coreH) * 0.5;
+    const cg = ctx.createLinearGradient(0, cy0, 0, cy0 + coreH);
+    cg.addColorStop(0, isDark ? '#bae6fd' : '#e0f2fe');
+    cg.addColorStop(0.5, isDark ? '#38bdf8' : '#7dd3fc');
+    cg.addColorStop(1, isDark ? '#0284c7' : '#38bdf8');
+    ctx.fillStyle = cg;
+    ctx.fillRect(coreX, cy0, coreW, coreH);
+    // Annual snow compaction strata bands
+    ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+    ctx.lineWidth = 1.2;
+    for (let i = 1; i < 16; i += 1) {
+      const lx = coreX + (i / 16) * coreW;
+      ctx.beginPath(); ctx.moveTo(lx, cy0 + 2); ctx.lineTo(lx - 4, cy0 + coreH - 2); ctx.stroke();
+    }
+    // Trapped ancient CO2 air bubbles (Halton-like offsets)
+    ctx.fillStyle = 'rgba(255,255,255,0.72)';
+    for (let i = 0; i < 36; i += 1) {
+      const bx = coreX + 6 + ((i * 0.6180339887) % 1) * (coreW - 12);
+      const by = cy0 + 6 + ((i * 0.7548776662) % 1) * (coreH - 12);
+      ctx.beginPath(); ctx.arc(bx, by, 1.4 + (i % 3) * 0.8, 0, Math.PI * 2); ctx.fill();
+    }
+    // Live sample marker along 0..800 kyr ice core
+    const mx = coreX + (proxy.sampleKyr / 800) * coreW;
+    ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.moveTo(mx, cy0 - 6); ctx.lineTo(mx, cy0 + coreH + 6); ctx.stroke();
+  } else if (proxy.proxyType === 'tree-rings') {
+    // Organic wood cross-section with irregular alternating wide/narrow growth rings
+    const rCx = paleoBox.x + paleoBox.w * 0.5;
+    const rCy = specY + specH * 0.52;
+    const maxR = Math.min(paleoBox.w * 0.28, specH * 0.46);
+    ctx.fillStyle = '#78350f';
+    ctx.beginPath(); ctx.ellipse(rCx, rCy, maxR * 1.12, maxR, 0.08, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#d6a46f';
+    ctx.beginPath(); ctx.ellipse(rCx, rCy, maxR * 1.01, maxR * 0.90, 0.08, 0, Math.PI * 2); ctx.fill();
+    for (let k = 1; k <= 10; k += 1) {
+      const f = k / 11;
+      const wetBoost = (k % 3 === 0 ? 0.04 : -0.02) + (proxy.ringWidthMm - 2.0) * 0.015;
+      ctx.strokeStyle = k % 2 === 0 ? '#92400e' : '#b45309';
+      ctx.lineWidth = k === Math.round(3 + (proxy.sampleKyr / 800) * 7) ? 2.8 : 1.3;
+      ctx.beginPath();
+      ctx.ellipse(rCx, rCy, maxR * (f + wetBoost), maxR * (f + wetBoost) * 0.88, 0.08, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  } else {
+    // Marine coral band & multi-chambered foraminifera sediment core
+    const cCx = paleoBox.x + paleoBox.w * 0.34;
+    const cCy = specY + specH * 0.54;
+    const cr = Math.min(44, specH * 0.40);
+    for (let b = 6; b >= 1; b -= 1) {
+      ctx.fillStyle = b % 2 === 0 ? '#fb7185' : '#fde68a';
+      ctx.beginPath(); ctx.arc(cCx, cCy + 10, cr * (b / 6), Math.PI, 0); ctx.closePath(); ctx.fill();
+    }
+    // Multi-chambered calcareous foraminifera microfossil silhouette
+    const fCx = paleoBox.x + paleoBox.w * 0.68;
+    const fCy = specY + specH * 0.52;
+    ctx.fillStyle = isDark ? '#e2e8f0' : '#94a3b8';
+    const chambers = [[-14, 4, 8], [-4, -8, 10], [10, -6, 12], [10, 9, 10], [-2, 10, 8]];
+    for (const [ox, oy, rr] of chambers) {
+      ctx.beginPath(); ctx.arc(fCx + ox, fCy + oy, rr, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = isDark ? '#334155' : '#475569'; ctx.lineWidth = 1.2; ctx.stroke();
+    }
+  }
+
+  // Synced 800 kyr CO2 (emerald) & Temperature (amber) dual curve
+  const ser = computeIceCore800KyrSeries(80);
+  const cx0 = paleoBox.x + 34;
+  const cw = paleoBox.w - 48;
+  const cyTop = specY + specH + 18;
+  const ch = Math.max(48, chartH - 12);
+  ctx.fillStyle = isDark ? 'rgba(9,17,30,0.58)' : 'rgba(241,245,249,0.75)';
+  ctx.fillRect(cx0, cyTop, cw, ch);
+  ctx.strokeStyle = isDark ? 'rgba(148,163,184,0.22)' : 'rgba(15,23,42,0.18)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(cx0, cyTop, cw, ch);
+
+  // CO2 curve (160..310 ppm headroom >=10%)
+  ctx.strokeStyle = '#34d399'; ctx.lineWidth = 2.0;
+  ctx.beginPath();
+  ser.forEach((p, i) => {
+    const px = cx0 + (p.kyr / 800) * cw;
+    const py = cyTop + ch - ((p.co2Ppm - 160) / 150) * ch;
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  });
+  ctx.stroke();
+  // ΔT curve (-10..+4 °C)
+  ctx.strokeStyle = '#fb923c'; ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ser.forEach((p, i) => {
+    const px = cx0 + (p.kyr / 800) * cw;
+    const py = cyTop + ch - ((p.deltaTC + 10) / 14) * ch;
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  });
+  ctx.stroke();
+  // Sample vertical cursor
+  const curX = cx0 + (proxy.sampleKyr / 800) * cw;
+  ctx.strokeStyle = '#fde047'; ctx.lineWidth = 1.8;
+  ctx.beginPath(); ctx.moveTo(curX, cyTop); ctx.lineTo(curX, cyTop + ch); ctx.stroke();
+  ctx.restore();
+
+  const fs = narrow ? 9.5 : 10.6;
+  const queue = [
+    { text: sol.summaryTh, sx: x + w * 0.5, sy: y + 12, priority: 1, opts: { fontSize: narrow ? 8.8 : 10.8, tier: 'primary' } },
+    { text: `ดวงอาทิตย์: ${sol.solarForcingWm2 >= 0 ? '+' : ''}${sol.solarForcingWm2} W/m² (แกว่ง ~${sol.tsiSwingPct}%)`, sx: barX, sy: barTop - 7, priority: 1, opts: { fontSize: fs - 0.6, align: 'left', tier: 'primary' } },
+    { text: `แก๊สเรือนกระจกยุคใหม่: +${sol.anthroForcingWm2} W/m²`, sx: barX, sy: barTop + 23, priority: 1, opts: { color: isDark ? '#fca5a5' : '#b91c1c', fontSize: fs - 0.6, align: 'left', tier: 'primary' } },
+    { text: proxy.eraTh, sx: paleoBox.x + paleoBox.w * 0.5, sy: specY + 6, priority: 1, opts: { fontSize: fs, tier: 'primary' } },
+    { text: `CO₂ ${proxy.co2Ppm} ppm (เขียว) • ΔT ${proxy.deltaTC >= 0 ? '+' : ''}${proxy.deltaTC}°C (ส้ม) • 0–800 พันปีก่อน`, sx: cx0 + cw * 0.5, sy: cyTop + ch + 13, priority: 1, opts: { fontSize: narrow ? 8.8 : 9.8, tier: 'primary' } }
+  ];
+  flushCleanLabels(ctx, queue, { minX: x + 8, maxX: x + w - 8, minY: y + 2, maxY: y + h - 2 }, { isDark, palette: pal, minGap: 4, dropSecondary: narrow });
+  return { sol, proxy, droppedLabels: 0, pillRects: 0 };
+}
+
 export function renderMode2Milankovitch(ctx, stageRect, state, camera3d, timeSec, opts = {}) {
+  if (state.mode2SubView === '2C') {
+    return render2CSunspotAndPaleo(ctx, stageRect, state, timeSec, opts);
+  }
   if (state.mode2SubView === '2B') {
     if (state.mode2BFocus === 'tectonic') {
       return render2BTectonic(ctx, stageRect, state, opts);

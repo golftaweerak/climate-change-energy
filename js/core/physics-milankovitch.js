@@ -159,3 +159,102 @@ export function computeTectonicClimate(mode = 'modern') {
     summaryTh: 'ทวีปแยกกระจายเปิดช่องให้น้ำทะเลไหลเวียนถ่ายเทความร้อนได้ทั่วโลก แอนตาร์กติกาตั้งอยู่ที่ขั้วโลกใต้จึงเกิดพืดน้ำแข็งถาวร'
   };
 }
+
+// =========================================================================
+// Mode 2C: 11-Year Sunspot Cycle, Maunder Minimum & Paleoclimate Proxies
+// =========================================================================
+export function computeSolarCycleState(raw = {}) {
+  const maunderMode = Boolean(raw.maunderMode);
+  const sunspotNumber = maunderMode ? 2 : clamp(Number(raw.sunspotNumber ?? 95), 0, 220);
+  const tsiWm2 = round2(1360.55 + (sunspotNumber / 220) * 1.45); // ~0.11% swing (1360.55..1362.00)
+  const tsiSwingPct = round2(((tsiWm2 - 1360.55) / 1361.0) * 100);
+  // Radiative forcing ΔF = ΔTSI * (1 - 0.30) / 4 relative to long-term mean 1361.2 W/m²
+  const solarForcingWm2 = round2(((tsiWm2 - 1361.2) / 4) * 0.70);
+  const anthroForcingWm2 = 2.72; // IPCC AR6 modern anthropogenic GHG forcing benchmark
+  const ratioAnthroToSolar = round1(anthroForcingWm2 / Math.max(0.12, Math.abs(solarForcingWm2)));
+
+  return {
+    maunderMode,
+    sunspotNumber: Math.round(sunspotNumber),
+    tsiWm2,
+    tsiSwingPct,
+    solarForcingWm2,
+    anthroForcingWm2,
+    ratioAnthroToSolar,
+    summaryTh: maunderMode
+      ? `ยุคต่ำสุดมอนเดอร์ (Maunder Minimum): จุดมืดแทบหมด TSI ${tsiWm2} W/m² (ΔF ${solarForcingWm2} W/m²)`
+      : `จุดมืด ${Math.round(sunspotNumber)} • TSI ${tsiWm2} W/m² (แกว่ง ${tsiSwingPct}%) • ΔF ดวงอาทิตย์ ${solarForcingWm2 >= 0 ? '+' : ''}${solarForcingWm2} เทียบ GHG ยุคใหม่ +${anthroForcingWm2} W/m²`
+  };
+}
+
+export function computeSolarCycleSeries(steps = 66) {
+  const out = [];
+  for (let i = 0; i <= steps; i += 1) {
+    const year = round1((i / steps) * 33); // 3 full 11-year cycles
+    const r = Math.max(0, 95 + 88 * Math.sin((2 * Math.PI * year) / 11 - Math.PI / 2));
+    const st = computeSolarCycleState({ sunspotNumber: r });
+    out.push({ year, sunspots: st.sunspotNumber, tsiWm2: st.tsiWm2, solarForcingWm2: st.solarForcingWm2 });
+  }
+  return out;
+}
+
+export function computeIceCore800KyrSeries(steps = 80) {
+  const out = [];
+  for (let i = 0; i <= steps; i += 1) {
+    const kyr = round1((i / steps) * 800); // 0 = pre-industrial Holocene, 800 = 800 kyr BP
+    // Asymmetric ~100 kyr glacial-interglacial sawtooth + 41 kyr obliquity modulation
+    const saw100 = 0.55 * Math.cos((2 * Math.PI * (kyr - 5)) / 100) + 0.25 * Math.cos((4 * Math.PI * (kyr - 5)) / 100);
+    const mod41 = 0.20 * Math.cos((2 * Math.PI * kyr) / 41);
+    const norm = clamp((saw100 + mod41 + 0.85) / 1.80, 0, 1);
+    const co2Ppm = Math.round(182 + norm * 100); // 182..282 ppm natural range
+    const deltaTC = round1(-8.2 + norm * 10.0); // -8.2..+1.8 °C
+    const d18OPermil = round1(-54.5 + norm * 7.7); // Antarctica δ18O proxy
+    out.push({ kyr, co2Ppm, deltaTC, d18OPermil });
+  }
+  return out;
+}
+
+export function computePaleoProxyState(raw = {}) {
+  const proxyType = ['ice-core', 'tree-rings', 'marine-coral'].includes(raw.proxyType) ? raw.proxyType : 'ice-core';
+  const sampleKyr = clamp(Number(raw.sampleKyr ?? 20), 0, 800);
+  const series = computeIceCore800KyrSeries(80);
+  const idx = clamp(Math.round((sampleKyr / 800) * 80), 0, 80);
+  const pt = series[idx];
+  const isGlacial = pt.deltaTC < -2.5;
+
+  if (proxyType === 'tree-rings') {
+    const ringMm = round1(clamp(2.2 + pt.deltaTC * 0.16, 0.7, 3.8));
+    return {
+      proxyType,
+      sampleKyr: pt.kyr,
+      ringWidthMm: ringMm,
+      deltaTC: pt.deltaTC,
+      co2Ppm: pt.co2Ppm,
+      d18OPermil: pt.d18OPermil,
+      eraTh: isGlacial ? 'แห้งและหนาว (วงปีแคบ)' : 'อบอุ่นชุ่มชื้น (วงปีกว้าง)',
+      noteTh: `ความกว้างวงปีเฉลี่ย ${ringMm} mm — วงปีกว้างสะท้อนปีอบอุ่นฝนดี วงปีแคบสะท้อนปีหนาวแล้ง`
+    };
+  }
+  if (proxyType === 'marine-coral') {
+    const heavyO18Index = round2(clamp(3.2 - pt.deltaTC * 0.18, 2.4, 5.1));
+    return {
+      proxyType,
+      sampleKyr: pt.kyr,
+      heavyO18Index,
+      deltaTC: pt.deltaTC,
+      co2Ppm: pt.co2Ppm,
+      d18OPermil: pt.d18OPermil,
+      eraTh: isGlacial ? 'พืดน้ำแข็งมาก (¹⁸O ในเปลือกสูง)' : 'ทะเลอุ่นน้ำแข็งน้อย (¹⁸O ต่ำ)',
+      noteTh: `δ¹⁸O ฟอแรมินิเฟอราในตะกอนทะเล +${heavyO18Index}‰ — ยุคน้ำแข็งกักน้ำเบา ¹⁶O บนแผ่นดินทำให้ทะเลเหลือ ¹⁸O มาก`
+    };
+  }
+  return {
+    proxyType: 'ice-core',
+    sampleKyr: pt.kyr,
+    deltaTC: pt.deltaTC,
+    co2Ppm: pt.co2Ppm,
+    d18OPermil: pt.d18OPermil,
+    eraTh: isGlacial ? 'ยุคน้ำแข็ง (Glacial)' : 'ยุครอบอุ่นคั่นกลาง (Interglacial)',
+    noteTh: `เมื่อ ${pt.kyr} พันปีก่อน: ฟองอากาศ CO₂ = ${pt.co2Ppm} ppm • δ¹⁸O = ${pt.d18OPermil}‰ • ΔT ≈ ${pt.deltaTC >= 0 ? '+' : ''}${pt.deltaTC}°C (เทียบปัจจุบัน 422 ppm)`
+  };
+}

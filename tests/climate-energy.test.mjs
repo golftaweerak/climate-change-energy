@@ -14,7 +14,11 @@ import {
   computeMilankovitchSeries,
   computeVolcanoImpact,
   computeVolcanoSeries,
-  computeTectonicClimate
+  computeTectonicClimate,
+  computeSolarCycleState,
+  computeSolarCycleSeries,
+  computeIceCore800KyrSeries,
+  computePaleoProxyState
 } from '../js/core/physics-milankovitch.js';
 import { computeFeedbackSystem, computeCloudRadiativeEffect } from '../js/core/physics-feedbacks.js';
 import {
@@ -287,7 +291,7 @@ test('Render smoke test: all 8 sub-views (1A..4B) at 360x800 and 800x360 with ze
   }
 });
 
-test('Hygiene: Zero-Emoji, Zero roundRect, Zero stale ?v=1..4, Real-World Engine v5 SW & Zero-Idle-GPU', () => {
+test('Hygiene: Zero-Emoji, Zero roundRect, Zero stale ?v=1..5, Real-World Engine v6 SW & Zero-Idle-GPU', () => {
   const emojiRe = /\p{Extended_Pictographic}/gu;
   const checkExts = new Set(['.html', '.js', '.mjs', '.css', '.webmanifest']);
   const walk = (dir, out = []) => {
@@ -305,7 +309,7 @@ test('Hygiene: Zero-Emoji, Zero roundRect, Zero stale ?v=1..4, Real-World Engine
     const hits = txt.match(emojiRe);
     assert.equal(hits, null, `Found emoji ${hits} in ${rel}`);
     if (!rel.startsWith('tests/')) {
-      assert.equal(/\?v=[1234](?=['"&])/.test(txt), false, `Stale ?v=1..4 query found in ${rel}`);
+      assert.equal(/\?v=[12345](?=['"&])/.test(txt), false, `Stale ?v=1..5 query found in ${rel}`);
     }
   }
 
@@ -316,7 +320,7 @@ test('Hygiene: Zero-Emoji, Zero roundRect, Zero stale ?v=1..4, Real-World Engine
   }
 
   const sw = fs.readFileSync(path.join(LAB_ROOT, 'sw.js'), 'utf8');
-  assert.match(sw, /climate-change-energy-v5/);
+  assert.match(sw, /climate-change-energy-v6/);
   for (const asset of [
     'share/vendor/three.module.min.js',
     'share/vendor/d3-geo.min.js',
@@ -358,4 +362,28 @@ test('Hygiene: Zero-Emoji, Zero roundRect, Zero stale ?v=1..4, Real-World Engine
   const appJs = fs.readFileSync(path.join(LAB_ROOT, 'js', 'app.js'), 'utf8');
   assert.match(appJs, /cancelAnimationFrame\s*\(/);
   assert.match(appJs, /visibilitychange/);
+});
+
+test('v6: 11-year solar cycle (~0.1% TSI swing), Maunder Minimum, 3 paleoclimate proxies & 2C smoke render', () => {
+  const solMin = computeSolarCycleState({ sunspotNumber: 0 });
+  const solMax = computeSolarCycleState({ sunspotNumber: 220 });
+  assert.ok(solMax.tsiWm2 > solMin.tsiWm2);
+  assert.ok(solMax.tsiSwingPct >= 0.08 && solMax.tsiSwingPct <= 0.14);
+  assert.ok(Math.abs(solMax.solarForcingWm2) < 0.25 && Math.abs(solMin.solarForcingWm2) < 0.25);
+  assert.ok(solMax.anthroForcingWm2 > 2.5);
+
+  const maunder = computeSolarCycleState({ maunderMode: true });
+  assert.ok(maunder.sunspotNumber <= 5 && maunder.solarForcingWm2 < 0);
+  assert.equal(computeSolarCycleSeries(33).length, 34);
+  assert.equal(computeIceCore800KyrSeries(80).length, 81);
+
+  for (const pt of ['ice-core', 'tree-rings', 'marine-coral']) {
+    const px = computePaleoProxyState({ proxyType: pt, sampleKyr: 120 });
+    assert.equal(px.proxyType, pt);
+    assert.ok(px.eraTh.length > 0 && px.noteTh.length > 0);
+    const ctx = createMockCtx();
+    renderMode2Milankovitch(ctx, { x: 0, y: 58, w: 960, h: 520 }, { ...BASE_TEST_STATE, mode2SubView: '2C', paleoProxy: pt, paleoKyr: 120 }, {}, 0.5, { isDark: true });
+    assert.equal(ctx.stats.roundRectCalls, 0);
+    assert.ok(ctx.stats.fillTextCalls > 0);
+  }
 });

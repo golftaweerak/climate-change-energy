@@ -3,10 +3,10 @@
  * Pure ES Module (zero DOM/Canvas imports).
  */
 
-import { computeEnergyBudget } from './physics-energy-budget.js?v=5';
-import { computeMilankovitchState, computeVolcanoImpact } from './physics-milankovitch.js?v=5';
-import { computeFeedbackSystem, computeCloudRadiativeEffect } from './physics-feedbacks.js?v=5';
-import { computeScenarioAtYear, computeSeaLevelRise } from './physics-scenarios-slr.js?v=5';
+import { computeEnergyBudget } from './physics-energy-budget.js?v=6';
+import { computeMilankovitchState, computeVolcanoImpact } from './physics-milankovitch.js?v=6';
+import { computeFeedbackSystem, computeCloudRadiativeEffect } from './physics-feedbacks.js?v=6';
+import { computeScenarioAtYear, computeSeaLevelRise } from './physics-scenarios-slr.js?v=6';
 
 export const LAB_MISSIONS = [
   {

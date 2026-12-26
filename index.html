@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@500;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./share/aurora-shell.css?v=10">
-  <link rel="stylesheet" href="./styles/main.css?v=5">
+  <link rel="stylesheet" href="./styles/main.css?v=6">
 </head>
 
 <body class="cc-stage-view">
@@ -208,6 +208,28 @@
                 <button type="button" class="cc-seg-btn is-active" data-tectonic="modern">ทวีปปัจจุบัน</button>
                 <button type="button" class="cc-seg-btn" data-tectonic="pangaea">มหาทวีปพันเจีย</button>
               </div>
+            </div>
+          </div>
+
+          <!-- Mode 2C: Sunspot 11-year Cycle & Paleoclimate Proxies -->
+          <div class="gg-rpg-card cc-card cc-subview-group" data-param-subview="2C" hidden>
+            <h3 class="cc-card-title">จุดมืดดวงอาทิตย์ &amp; บรรพภูมิอากาศ</h3>
+            <div class="cc-field">
+              <div class="cc-field-head"><label for="slSunspots">จำนวนจุดมืดดวงอาทิตย์</label><span class="cc-val" id="slSunspotsVal">95</span></div>
+              <input type="range" id="slSunspots" min="0" max="220" step="5" value="95">
+            </div>
+            <label class="cc-switch-row" for="chkMaunderMin">
+              <span>จำลองยุคต่ำสุดมอนเดอร์ (Maunder Minimum)</span>
+              <input type="checkbox" id="chkMaunderMin">
+            </label>
+            <div class="cc-seg">
+              <button type="button" class="cc-seg-btn is-active" data-paleo-proxy="ice-core">แท่งน้ำแข็ง</button>
+              <button type="button" class="cc-seg-btn" data-paleo-proxy="tree-rings">วงปีไม้</button>
+              <button type="button" class="cc-seg-btn" data-paleo-proxy="marine-coral">ปะการัง/ตะกอน</button>
+            </div>
+            <div class="cc-field">
+              <div class="cc-field-head"><label for="slPaleoKyr">ช่วงเวลาย้อนหลัง (พันปี)</label><span class="cc-val" id="slPaleoKyrVal">20 kyr</span></div>
+              <input type="range" id="slPaleoKyr" min="0" max="800" step="10" value="20">
             </div>
           </div>
 
@@ -480,7 +502,7 @@
 
   <script type="module">
     import { initAuroraSidebar, toggleColorMode } from './share/aurora-sidebar.js?v=10';
-    import { initClimateApp } from './js/app.js?v=5';
+    import { initClimateApp } from './js/app.js?v=6';
     initClimateApp({ initAuroraSidebar, toggleColorMode });
   </script>
 </body>
