@@ -154,6 +154,7 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
     toggleColorMode?.();
     syncThemeColorMeta();
     invalidateMetrics();
+    renderQuickControls();
     drawCurrent();
   });
 
@@ -182,6 +183,10 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
   const mechBar = document.getElementById('ccMechanismBar');
   const missionHud = document.getElementById('ccMissionHud');
   const splitBtn = document.getElementById('ccSplitBtn');
+  const quickWrap = document.getElementById('ccQuickWrap');
+  const quickBar = document.getElementById('ccQuickBar');
+  const quickToggleBtn = document.getElementById('ccQuickToggleBtn');
+  let quickBarOpen = false;
 
   let cachedMetrics = null;
   let animRafId = 0;
@@ -205,7 +210,8 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
     const topSafe = Math.max(isShort ? 48 : 58, measuredTop);
     const mechVisible = Boolean(mechBar && !mechBar.hidden && window.innerWidth >= 1100);
     const extra4B = state.activeMode === 'mode4' && state.mode4SubView === '4B' ? 14 : 0;
-    const bottomSafe = isShort ? 56 : (window.innerWidth < 1100 ? 132 + extra4B : (mechVisible ? 140 : 112));
+    const quickVisible = Boolean(quickBarOpen && window.innerWidth < 1100 && !isShort && state.activeMode !== 'charts');
+    const bottomSafe = isShort ? 56 : (window.innerWidth < 1100 ? (quickVisible ? 236 : 132 + extra4B) : (mechVisible ? 140 : 112));
     cachedMetrics = { width, height, dpr, topSafe, bottomSafe, isDark: isDarkMode() };
     return cachedMetrics;
   }
@@ -397,7 +403,80 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
     setDis(['slPfGain'], !state.enablePermafrost);
   }
 
-  function syncControlsFromState() {
+  function renderQuickControls() {
+    if (!quickWrap || !quickBar) return;
+    const allow = quickBarOpen && window.innerWidth < 1100 && window.innerHeight > 540 && state.activeMode !== 'charts';
+    quickWrap.hidden = !allow;
+    quickToggleBtn?.setAttribute('aria-expanded', String(Boolean(allow)));
+    if (!allow) return;
+    const sv = getActiveParamSubview(state);
+    const chip = (attr, val, active, label) => `<button type="button" class="cc-quick-btn${active ? ' is-active' : ''}" ${attr}="${val}" aria-pressed="${Boolean(active)}">${label}</button>`;
+    const sld = (key, label, min, max, step, val, txt) => `<div class="cc-quick-slider"><label for="ccq_${key}">${label}</label><input type="range" id="ccq_${key}" data-ccq-key="${key}" min="${min}" max="${max}" step="${step}" value="${val}"><span class="cc-quick-val" id="ccqv_${key}">${txt}</span></div>`;
+    let html = '';
+    if (sv === '1A') {
+      html = sld('co2Ppm', 'CO₂', 280, 800, 10, state.co2Ppm, `${state.co2Ppm} ppm`)
+        + sld('cloudCoverPct', 'เมฆ', 0, 100, 1, state.cloudCoverPct, `${state.cloudCoverPct}%`);
+    } else if (sv === '1B') {
+      html = sld('co2Ppm', 'CO₂', 280, 800, 10, state.co2Ppm, `${state.co2Ppm} ppm`)
+        + sld('aerosolPct', 'ละอองลอย', 0, 100, 1, state.aerosolPct, `${state.aerosolPct}%`);
+    } else if (sv === '2A') {
+      html = sld('eccentricity', 'ความรี', 0.005, 0.06, 0.001, state.eccentricity, Number(state.eccentricity).toFixed(3))
+        + sld('obliquityDeg', 'เอียงแกน', 22.1, 24.5, 0.1, state.obliquityDeg, `${Number(state.obliquityDeg).toFixed(1)}°`);
+    } else if (sv === '2B') {
+      html = sld('so2Mt', 'SO₂ ภูเขาไฟ', 0, 120, 5, state.so2Mt, `${state.so2Mt} Mt`)
+        + `<div class="cc-quick-row">${chip('data-ccq-tec', 'modern', state.tectonicMode === 'modern', 'ปัจจุบัน')}${chip('data-ccq-tec', 'pangaea', state.tectonicMode === 'pangaea', 'พันเจีย')}</div>`;
+    } else if (sv === '2C') {
+      html = sld('sunspotNumber', 'จุดมืดดวงอาทิตย์', 0, 220, 5, state.sunspotNumber, `${state.sunspotNumber}`)
+        + `<div class="cc-quick-row">${chip('data-ccq-maunder', '1', state.maunderMode, 'ยุคมอนเดอร์')}</div>`;
+    } else if (sv === '3A') {
+      html = sld('baseForcingWm2', 'แรงกระตุ้น ΔF', 0, 8.5, 0.1, state.baseForcingWm2, `${Number(state.baseForcingWm2).toFixed(1)} W/m²`)
+        + `<div class="cc-quick-row">${chip('data-ccq-fb', 'enableIceAlbedo', state.enableIceAlbedo, 'น้ำแข็ง')}${chip('data-ccq-fb', 'enableWaterVapor', state.enableWaterVapor, 'ไอน้ำ')}${chip('data-ccq-fb', 'enablePermafrost', state.enablePermafrost, 'CH₄')}</div>`;
+    } else if (sv === '3B') {
+      html = sld('lowCloudPct', 'เมฆต่ำ', 0, 100, 2, state.lowCloudPct, `${state.lowCloudPct}%`)
+        + sld('highCirrusPct', 'เมฆสูง', 0, 100, 2, state.highCirrusPct, `${state.highCirrusPct}%`);
+    } else if (sv === '4A') {
+      html = `<div class="cc-quick-row">${chip('data-ccq-ssp', 'ssp119', state.scenarioId === 'ssp119', 'SSP1-1.9')}${chip('data-ccq-ssp', 'ssp245', state.scenarioId === 'ssp245', 'SSP2-4.5')}${chip('data-ccq-ssp', 'ssp585', state.scenarioId === 'ssp585', 'SSP5-8.5')}</div>`
+        + sld('year', 'ปี ค.ศ.', 1850, 2100, 1, state.year, `${state.year}`);
+    } else if (sv === '4B') {
+      html = sld('seaIceMeltPct', 'น้ำแข็งทะเล', 0, 100, 5, state.seaIceMeltPct, `${state.seaIceMeltPct}%`)
+        + sld('landIceMeltPct', 'น้ำแข็งบก', 0, 100, 5, state.landIceMeltPct, `${state.landIceMeltPct}%`);
+    }
+    quickBar.innerHTML = html;
+    quickBar.querySelectorAll('input[data-ccq-key]').forEach((inp) => {
+      const k = inp.getAttribute('data-ccq-key');
+      inp.addEventListener('input', () => {
+        const raw = Number(inp.value);
+        state[k] = raw;
+        const vEl = document.getElementById(`ccqv_${k}`);
+        if (vEl) {
+          if (k === 'co2Ppm') vEl.textContent = `${raw} ppm`;
+          else if (k === 'eccentricity') vEl.textContent = raw.toFixed(3);
+          else if (k === 'obliquityDeg') vEl.textContent = `${raw.toFixed(1)}°`;
+          else if (k === 'so2Mt') vEl.textContent = `${raw} Mt`;
+          else if (k === 'baseForcingWm2') vEl.textContent = `${raw.toFixed(1)} W/m²`;
+          else if (k === 'year' || k === 'sunspotNumber') vEl.textContent = `${raw}`;
+          else vEl.textContent = `${raw}%`;
+        }
+        syncControlsFromState({ skipQuick: true });
+        drawCurrent();
+      });
+    });
+    const bindBtn = (sel, fn) => quickBar.querySelectorAll(sel).forEach((b) => b.addEventListener('click', () => { fn(b); syncControlsFromState(); drawCurrent(); }));
+    bindBtn('[data-ccq-tec]', (b) => { state.tectonicMode = b.getAttribute('data-ccq-tec'); state.mode2BFocus = 'tectonic'; });
+    bindBtn('[data-ccq-maunder]', () => { state.maunderMode = !state.maunderMode; });
+    bindBtn('[data-ccq-fb]', (b) => { const k = b.getAttribute('data-ccq-fb'); state[k] = !state[k]; });
+    bindBtn('[data-ccq-ssp]', (b) => { state.scenarioId = b.getAttribute('data-ccq-ssp'); });
+  }
+
+  quickToggleBtn?.addEventListener('click', () => {
+    quickBarOpen = !quickBarOpen;
+    dismissTip();
+    renderQuickControls();
+    invalidateMetrics();
+    drawCurrent();
+  });
+
+  function syncControlsFromState(opts = {}) {
     const bindVal = (id, val, txtId, txt) => {
       const el = document.getElementById(id);
       if (el) el.value = String(val);
@@ -458,6 +537,9 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
       el.checked = Boolean(state.layers[k]);
     });
     syncDependentSliderStates();
+    if (!opts.skipQuick && quickBarOpen && !quickBar?.contains(document.activeElement)) {
+      renderQuickControls();
+    }
   }
 
   function setMode(mode) {
@@ -690,6 +772,7 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
     const chartsPanel = document.getElementById('panelCharts');
     if (chartsPanel) chartsPanel.hidden = !next && state.activeMode !== 'charts';
     invalidateMetrics();
+    renderQuickControls();
     drawCurrent();
   });
 
@@ -799,6 +882,7 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
 
   window.addEventListener('resize', () => {
     invalidateMetrics();
+    renderQuickControls();
     drawCurrent();
   });
 

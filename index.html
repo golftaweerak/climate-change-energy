@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@500;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./share/aurora-shell.css?v=10">
-  <link rel="stylesheet" href="./styles/main.css?v=6">
+  <link rel="stylesheet" href="./styles/main.css?v=10">
 </head>
 
 <body class="cc-stage-view">
@@ -419,6 +419,10 @@
         <button type="button" id="ccTipCloseBtn" class="cc-tip-close" aria-label="ซ่อนคำแนะนำ">×</button>
       </div>
 
+      <div class="cc-quick-wrap" id="ccQuickWrap" hidden>
+        <div class="cc-quick-bar" id="ccQuickBar" role="region" aria-label="ปรับตัวแปรด่วน"></div>
+      </div>
+
       <div class="cc-dock-wrap">
         <div class="cc-dock" id="ccControlDock">
           <button type="button" class="cc-dock-btn is-primary" id="ccPlayBtn" aria-pressed="false" aria-label="เล่นหรือหยุดแอนิเมชัน">
@@ -433,6 +437,7 @@
           <button type="button" class="cc-dock-btn" id="ccSpeedBtn" title="ความเร็วแอนิเมชัน">1×</button>
           <span class="cc-dock-status" id="ccDockStatus" aria-live="polite">หยุดนิ่ง</span>
           <button type="button" class="cc-dock-btn" id="ccResetBtn" aria-label="รีเซ็ตค่าเริ่มต้น">รีเซ็ต</button>
+          <button type="button" class="cc-dock-btn cc-quick-toggle" id="ccQuickToggleBtn" aria-expanded="false" title="เปิดหรือปิดแถบปรับค่าด่วน">ปรับค่า</button>
         </div>
       </div>
     </section>
@@ -504,7 +509,7 @@
 
   <script type="module">
     import { initAuroraSidebar, toggleColorMode } from './share/aurora-sidebar.js?v=10';
-    import { initClimateApp } from './js/app.js?v=6';
+    import { initClimateApp } from './js/app.js?v=10';
     initClimateApp({ initAuroraSidebar, toggleColorMode });
   </script>
 </body>

@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'climate-change-energy-';
-const CACHE_NAME = 'climate-change-energy-v9';
+const CACHE_NAME = 'climate-change-energy-v10';
 
 const PRECACHE_URLS = [
   './',

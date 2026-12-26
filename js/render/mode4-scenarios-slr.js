@@ -594,31 +594,26 @@ function render4BArchimedesAndGulf(ctx, stageRect, state, timeSec, opts) {
     ctx.stroke();
   };
 
-  // Left tank: Floating SEA ICE (faceted crystalline iceberg; ~10.5% above waterline -> +0.0 mm)
+  // Left tank: Floating SEA ICE (melts smoothly down to 0 ice at ~100%, water locked squarely on refWaterY -> +0.0 mm)
   const lWaterGrad = ctx.createLinearGradient(0, refWaterY, 0, tankBot);
   lWaterGrad.addColorStop(0, isDark ? '#0ea5e9' : '#38bdf8');
   lWaterGrad.addColorStop(0.55, isDark ? '#0284c7' : '#0ea5e9');
   lWaterGrad.addColorStop(1, isDark ? '#082f49' : '#0369a1');
   ctx.fillStyle = lWaterGrad;
   ctx.fillRect(leftTankX + 1, refWaterY, tankW - 2, tankBot - refWaterY - 1);
-  const seaIceScale = Math.max(0.20, 1 - slr.seaIceMeltPct / 108);
-  const iceW = tankW * 0.48 * seaIceScale;
-  const iceH = tankH * 0.36 * seaIceScale;
-  drawFacetedSeaIce(ctx, leftTankX + tankW * 0.5, refWaterY, iceW, iceH);
+  if (slr.seaIceMeltPct < 99) {
+    const seaIceScale = Math.max(0.08, 1 - slr.seaIceMeltPct / 100);
+    const iceW = tankW * 0.48 * seaIceScale;
+    const iceH = tankH * 0.36 * seaIceScale;
+    drawFacetedSeaIce(ctx, leftTankX + tankW * 0.5, refWaterY, iceW, iceH);
+  }
   // Meniscus highlight sheen on water surface
-  ctx.strokeStyle = 'rgba(224, 242, 254, 0.80)';
-  ctx.lineWidth = 1.6;
+  ctx.strokeStyle = 'rgba(224, 242, 254, 0.85)';
+  ctx.lineWidth = 1.8;
   ctx.beginPath();
   ctx.moveTo(leftTankX + 2, refWaterY);
   ctx.lineTo(leftTankX + tankW - 2, refWaterY);
   ctx.stroke();
-  // Reference dashed line
-  ctx.save();
-  ctx.strokeStyle = '#34d399';
-  ctx.setLineDash([5, 4]);
-  ctx.lineWidth = 1.6;
-  ctx.beginPath(); ctx.moveTo(leftTankX - 4, refWaterY); ctx.lineTo(leftTankX + tankW + 4, refWaterY); ctx.stroke();
-  ctx.restore();
   drawGlassBeaker(ctx, leftTankX, tankTop, tankBot, tankW, isDark);
 
   // Right tank: LAND ICE on sloped geological rock shelf + Thermal expansion -> water rises above refWaterY
@@ -633,6 +628,11 @@ function render4BArchimedesAndGulf(ctx, stageRect, state, timeSec, opts) {
   rWaterGrad.addColorStop(1, lerpHex('#082f49', '#115e59', thermalTint * 0.55));
   ctx.fillStyle = rWaterGrad;
   ctx.fillRect(rightTankX + 1, curWaterY, tankW - 2, tankBot - curWaterY - 1);
+  // Glowing delta band between original emerald laser line and raised water surface
+  if (risePx > 1.5) {
+    ctx.fillStyle = isDark ? 'rgba(56, 189, 248, 0.34)' : 'rgba(14, 165, 233, 0.28)';
+    ctx.fillRect(rightTankX + shelfW + 1, curWaterY, tankW - shelfW - 2, refWaterY - curWaterY);
+  }
   // Sloped coastal rock shelf with geological strata lines
   ctx.fillStyle = isDark ? '#475569' : '#64748b';
   ctx.beginPath();
@@ -651,43 +651,93 @@ function render4BArchimedesAndGulf(ctx, stageRect, state, timeSec, opts) {
     ctx.lineTo(rightTankX + shelfW + s * 2.4, sy + 2);
     ctx.stroke();
   }
-  // Faceted continental glacier sitting flush on rock shelf
-  const landIceScale = Math.max(0.18, 1 - slr.landIceMeltPct / 112);
-  const lIceW = (shelfW - 6) * landIceScale;
-  const lIceH = tankH * 0.24 * landIceScale;
-  drawFacetedLandGlacier(ctx, rightTankX + 4, shelfY + 1, lIceW, lIceH);
+  // Faceted continental glacier sitting flush on rock shelf (melts completely at >= 99%)
+  if (slr.landIceMeltPct < 99) {
+    const landIceScale = Math.max(0.10, 1 - slr.landIceMeltPct / 100);
+    const lIceW = (shelfW - 6) * landIceScale;
+    const lIceH = tankH * 0.24 * landIceScale;
+    drawFacetedLandGlacier(ctx, rightTankX + 4, shelfY + 1, lIceW, lIceH);
+  }
   // Meniscus highlight sheen on raised water surface
-  ctx.strokeStyle = 'rgba(224, 242, 254, 0.80)';
-  ctx.lineWidth = 1.6;
+  ctx.strokeStyle = 'rgba(224, 242, 254, 0.85)';
+  ctx.lineWidth = 1.8;
   ctx.beginPath();
   ctx.moveTo(rightTankX + shelfW + 2, curWaterY);
   ctx.lineTo(rightTankX + tankW - 2, curWaterY);
   ctx.stroke();
-  // Runoff droplets strictly stopping at curWaterY + subtle splash ripples
+  // Translucent meltwater cascade + droplets flowing from glacier shelf into sea
   if (slr.landIceMeltPct > 0) {
+    const casW = 4 + (slr.landIceMeltPct / 100) * 6;
+    const casGrad = ctx.createLinearGradient(0, shelfY, 0, curWaterY);
+    casGrad.addColorStop(0, 'rgba(224, 242, 254, 0.72)');
+    casGrad.addColorStop(1, 'rgba(56, 189, 248, 0.42)');
+    ctx.fillStyle = casGrad;
+    const midY = shelfY + (curWaterY - shelfY) * 0.45;
+    ctx.beginPath();
+    ctx.moveTo(rightTankX + shelfW - 2, shelfY + 2);
+    ctx.bezierCurveTo(rightTankX + shelfW + 3, midY, rightTankX + shelfW + 6, midY, rightTankX + shelfW + 6, curWaterY + 1);
+    ctx.lineTo(rightTankX + shelfW + 6 + casW, curWaterY + 1);
+    ctx.bezierCurveTo(rightTankX + shelfW + 7 + casW * 0.6, midY, rightTankX + shelfW + 4 + casW * 0.4, midY, rightTankX + shelfW + 2, shelfY + 2);
+    ctx.closePath();
+    ctx.fill();
+
     const rCount = Math.max(3, Math.round((slr.landIceMeltPct / 100) * RUNOFF_N));
     ctx.fillStyle = '#bae6fd';
     for (let i = 0; i < rCount; i += 1) {
-      const t = (runoffSeed[i * 2 + 1] + anim * 0.7) % 1;
+      const t = (runoffSeed[i * 2 + 1] + anim * 0.75) % 1;
       const rx = rightTankX + shelfW + 4 + runoffSeed[i * 2] * 14;
       const ry = shelfY + t * Math.max(4, curWaterY - shelfY - 2);
       ctx.beginPath(); ctx.arc(rx, ry, 2.0, 0, Math.PI * 2); ctx.fill();
     }
-    ctx.strokeStyle = 'rgba(224, 242, 254, 0.48)';
-    ctx.lineWidth = 1.0;
+    ctx.strokeStyle = 'rgba(224, 242, 254, 0.55)';
+    ctx.lineWidth = 1.1;
     const rippleR = 5 + ((anim * 12) % 9);
     ctx.beginPath();
-    ctx.ellipse(rightTankX + shelfW + 11, curWaterY + 1, rippleR, 1.8, 0, 0, Math.PI * 2);
+    ctx.ellipse(rightTankX + shelfW + 10, curWaterY + 1, rippleR, 1.8, 0, 0, Math.PI * 2);
     ctx.stroke();
   }
-  // Original reference dashed line
-  ctx.save();
-  ctx.strokeStyle = '#34d399';
-  ctx.setLineDash([5, 4]);
-  ctx.lineWidth = 1.6;
-  ctx.beginPath(); ctx.moveTo(rightTankX - 4, refWaterY); ctx.lineTo(rightTankX + tankW + 4, refWaterY); ctx.stroke();
-  ctx.restore();
   drawGlassBeaker(ctx, rightTankX, tankTop, tankBot, tankW, isDark);
+
+  // Continuous Emerald Reference Water Laser Line (0.0 mm datum across BOTH tanks)
+  ctx.save();
+  ctx.strokeStyle = isDark ? '#34d399' : '#059669';
+  ctx.setLineDash([6, 4]);
+  ctx.lineWidth = 1.9;
+  ctx.beginPath();
+  ctx.moveTo(leftTankX - 10, refWaterY);
+  ctx.lineTo(rightTankX + tankW + 10, refWaterY);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  // Small emerald triangular datum pointers on outer walls
+  ctx.fillStyle = isDark ? '#34d399' : '#059669';
+  ctx.beginPath();
+  ctx.moveTo(leftTankX - 12, refWaterY - 4);
+  ctx.lineTo(leftTankX - 12, refWaterY + 4);
+  ctx.lineTo(leftTankX - 4, refWaterY);
+  ctx.closePath();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(rightTankX + tankW + 12, refWaterY - 4);
+  ctx.lineTo(rightTankX + tankW + 12, refWaterY + 4);
+  ctx.lineTo(rightTankX + tankW + 4, refWaterY);
+  ctx.closePath();
+  ctx.fill();
+
+  // Vertical rise bracket on right tank outer wall comparing curWaterY vs emerald datum
+  if (risePx > 2) {
+    const bx = rightTankX + tankW + 14;
+    ctx.strokeStyle = isDark ? '#38bdf8' : '#0284c7';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(bx - 3, refWaterY);
+    ctx.lineTo(bx + 3, refWaterY);
+    ctx.moveTo(bx, refWaterY);
+    ctx.lineTo(bx, curWaterY);
+    ctx.moveTo(bx - 3, curWaterY);
+    ctx.lineTo(bx + 3, curWaterY);
+    ctx.stroke();
+  }
+  ctx.restore();
 
   // Lower half: WebGL2 3D Gulf of Thailand coastal plain SLR diorama (graceful 2D fallback in Node)
   const coastTop = tankBot + Math.max(22, h * 0.06);
@@ -700,6 +750,7 @@ function render4BArchimedesAndGulf(ctx, stageRect, state, timeSec, opts) {
     const queue = [
       { text: narrow ? 'น้ำแข็งทะเล: +0.0 mm' : 'น้ำแข็งในทะเล (Sea Ice): +0.0 mm', sx: leftTankX + tankW / 2, sy: tankTop - 12, priority: 1, opts: { fontSize: fs, tier: 'primary' } },
       { text: narrow ? `น้ำแข็งบก +${slr.totalSlrMm} mm` : `พืดน้ำแข็งบก + ขยายตัว: +${slr.totalSlrMm} mm`, sx: rightTankX + tankW / 2, sy: tankTop - 12, priority: 1, opts: { fontSize: fs, tier: 'primary' } },
+      { text: 'Δ = +0.0 mm', sx: leftTankX + tankW + (gap * 0.5), sy: refWaterY - 9, priority: 2, opts: { color: isDark ? '#34d399' : '#059669', fontSize: narrow ? 8.5 : 9.5, weight: '700', tier: 'primary' } },
       { text: 'หลักอาร์คิมิดีส: น้ำคงที่', sx: leftTankX + tankW / 2, sy: tankBot + 12, priority: 2, opts: { fontSize: fs - 0.5, tier: 'primary' } },
       { text: `บก +${slr.landIceContributionMm} • น้ำอุ่น +${slr.thermalExpansionMm}`, sx: rightTankX + tankW / 2, sy: tankBot + 12, priority: 2, opts: { fontSize: fs - 0.5, tier: 'primary' } },
       {
