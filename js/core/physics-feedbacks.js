@@ -79,11 +79,11 @@ export function computeFeedbackSystem(raw = {}) {
   const lambdaIceAlbedo = enableIceAlbedo ? iceAlbedoGain : 0;
   const lambdaWaterVapor = enableWaterVapor ? waterVaporGain : 0;
   const lambdaPermafrost = enablePermafrost ? permafrostGain : 0;
-  const lambdaLowCloud = -0.016 * lowCloudPct; // Cooling: reflects incoming SW strongly
-  const lambdaHighCirrus = 0.018 * highCirrusPct; // Warming: traps outgoing LW strongly
+  const lambdaLowCloud = -0.016 * (lowCloudPct - 50); // Relative to 50% baseline (cooling when low cloud increases)
+  const lambdaHighCirrus = 0.018 * (highCirrusPct - 30); // Relative to 30% baseline (warming when cirrus increases)
 
-  const lambdaSumPositive = lambdaIceAlbedo + lambdaWaterVapor + lambdaPermafrost + lambdaHighCirrus;
-  const lambdaSumNegative = lambdaPlanck + lambdaLowCloud;
+  const lambdaSumPositive = lambdaIceAlbedo + lambdaWaterVapor + lambdaPermafrost + Math.max(0, lambdaHighCirrus) + Math.max(0, lambdaLowCloud);
+  const lambdaSumNegative = lambdaPlanck + Math.min(0, lambdaLowCloud) + Math.min(0, lambdaHighCirrus);
   const netLambda = Math.min(-0.45, lambdaSumNegative + lambdaSumPositive);
 
   const noFeedbackDeltaTC = baseForcingWm2 / 3.2;

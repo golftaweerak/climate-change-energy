@@ -10,8 +10,8 @@ import {
   computeSolarCycleState,
   computeIceCore800KyrSeries,
   computePaleoProxyState
-} from '../core/physics-milankovitch.js?v=6';
-import { getCleanLabelColors, flushCleanLabels, drawCleanLabel, getSoftCloudStamp } from './backdrop.js?v=6';
+} from '../core/physics-milankovitch.js?v=20';
+import { getCleanLabelColors, flushCleanLabels, drawCleanLabel, getSoftCloudStamp } from './backdrop.js?v=20';
 import { renderRealWorldGlobe } from '../../share/realworld/globe-engine.js?v=10';
 import { drawWorldBasemap, clipToProjectionSphere, isPointOnWorldLand } from '../../share/realworld/cartography-engine.js?v=10';
 import { StreamlineField2D } from '../../share/realworld/flow-streamlines.js?v=10';
@@ -150,13 +150,25 @@ function render2AMilankovitch(ctx, stageRect, state, camera, timeSec, opts) {
   const sunLen3 = Math.hypot(cFocus - ex, -ez) || 1;
   const globeR = narrow ? 18 : 26;
   const padRect = { x: earthP.sx - globeR * 2.1, y: earthP.sy - globeR * 2.1, w: globeR * 4.2, h: globeR * 4.2 };
+  // Exact camera-space projection of axisVec so 3D globe tilt matches yellow spin axis at ALL precession angles
+  const cyaw = Math.cos(yaw);
+  const syaw = Math.sin(yaw);
+  const cp = Math.cos(pitch);
+  const sp = Math.sin(pitch);
+  const ax1 = axisVec.x * cyaw + axisVec.z * syaw;
+  const az1 = -axisVec.x * syaw + axisVec.z * cyaw;
+  const ay2 = axisVec.y * cp - az1 * sp;
+  const az2 = axisVec.y * sp + az1 * cp;
+  const globeSignedTiltDeg = Math.atan2(ax1, ay2) * (180 / Math.PI);
+  const globePitchDeg = Math.asin(Math.max(-0.92, Math.min(0.92, az2))) * (180 / Math.PI);
+
   const rw = renderRealWorldGlobe(ctx, padRect, {
     cx: earthP.sx,
     cy: earthP.sy,
     radiusPx: globeR,
     yawDeg: (state.playing ? (timeSec * 24) : 100) % 360,
-    pitchDeg: 14,
-    signedTiltDeg: Math.sin(precRad) * mil.obliquityDeg,
+    pitchDeg: globePitchDeg,
+    signedTiltDeg: globeSignedTiltDeg,
     axialTiltDeg: mil.obliquityDeg,
     sunDir: [(cFocus - ex) / sunLen3, 0.08, -ez / sunLen3],
     ambient: isDark ? 0.22 : 0.34,

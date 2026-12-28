@@ -45,11 +45,17 @@ export function computeMilankovitchState(raw = {}) {
     : (precessionDeg > 120 && precessionDeg < 240 ? 'ดาวเวกา (Vega)' : 'ระหว่างดาวเหนือ–เวกา');
 
   // 65°N summer solstice insolation (baseline ≈ 480 W/m² at present e=0.0167, ε=23.44°, ω=0°)
-  // When NH summer coincides with perihelion (ω=180° / Vega) and obliquity is high -> strongest 65°N summer insolation
+  // True orbital mechanics:
+  // - Annual-mean flux scales with 1 / sqrt(1 - e²)
+  // - At ω = 0° (Polaris), NH summer is near aphelion: increasing e COOLs 65°N summer (favors ice sheets)
+  // - At ω = 180° (Vega), NH summer is near perihelion: increasing e WARMs 65°N summer strongly
+  const annualMeanFactor = 1 / Math.sqrt(1 - eccentricity * eccentricity);
+  const baseAnnualFactor = 1 / Math.sqrt(1 - 0.0167 * 0.0167);
+  const annualDeltaWm2 = 340.25 * (annualMeanFactor - baseAnnualFactor);
   const dObliq = obliquityDeg - 23.44;
   const obliqEffectWm2 = dObliq * 11.4; // ~±13.7 W/m² across 22.1°–24.5°
-  const precessEccWm2 = (eccentricity / 0.0167) * vegaFactor * 28.0;
-  const insolation65N = 480 + obliqEffectWm2 + precessEccWm2;
+  const precessEccWm2 = (-eccentricity * Math.cos(pRad) - (-0.0167)) * 780;
+  const insolation65N = 480 + obliqEffectWm2 + precessEccWm2 + annualDeltaWm2;
   const deltaInsolation65N = insolation65N - 480;
 
   // Seasonal contrast index (0..100+): grows strongly with obliquity
@@ -70,6 +76,7 @@ export function computeMilankovitchState(raw = {}) {
     perihelionFluxPct: round1(perihelionFluxPct),
     aphelionFluxPct: round1(aphelionFluxPct),
     fluxRatio: round3(fluxRatio),
+    annualMeanFactor: Math.round(annualMeanFactor * 10000) / 10000,
     vegaFactor: round3(vegaFactor),
     poleStarTh,
     insolation65N: round1(insolation65N),

@@ -2,10 +2,10 @@
  * Live Analytical Charts Renderer (4 Cards with Dashed Reference Baselines)
  */
 
-import { computeEnergyBudget, BASELINE_PARAMS } from '../core/physics-energy-budget.js?v=6';
-import { computeMilankovitchSeries, computeVolcanoSeries, computeIceCore800KyrSeries } from '../core/physics-milankovitch.js?v=6';
-import { computeFeedbackSystem } from '../core/physics-feedbacks.js?v=6';
-import { computeScenarioSeries, SSP_PROFILES } from '../core/physics-scenarios-slr.js?v=6';
+import { computeEnergyBudget, BASELINE_PARAMS } from '../core/physics-energy-budget.js?v=20';
+import { computeMilankovitchSeries, computeVolcanoSeries, computeIceCore800KyrSeries } from '../core/physics-milankovitch.js?v=20';
+import { computeFeedbackSystem } from '../core/physics-feedbacks.js?v=20';
+import { computeScenarioSeries, computeScenarioAtYear, SSP_PROFILES } from '../core/physics-scenarios-slr.js?v=20';
 
 function prepCanvas(canvas, isDark) {
   if (!canvas) return null;
@@ -108,7 +108,7 @@ function drawMilankovitchChart(canvas, state, isDark) {
     });
     ctx.stroke();
     ctx.fillStyle = ink; ctx.font = '500 10px Sarabun, sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText(w < 420 ? '0–800 พันปี: CO₂ (เขียว) vs ΔT (ส้ม)' : 'แท่งน้ำแข็ง 0–800 พันปีก่อน: CO₂ (เขียว) vs ΔT (ส้ม)', w / 2, h - 10);
+    ctx.fillText(w < 420 ? '0–800 พันปี: CO₂ (เขียว) vs ΔT (ส้ม)' : 'แกนน้ำแข็ง 0–800 พันปีก่อน: CO₂ (เขียว) vs ΔT (ส้ม)', w / 2, h - 10);
     return;
   }
 
@@ -208,7 +208,7 @@ function drawSSPChart(canvas, state, isDark) {
   }
 
   for (const id of Object.keys(SSP_PROFILES)) {
-    const series = computeScenarioSeries(id, state.customCo22100, 10);
+    const series = computeScenarioSeries(id, undefined, 10);
     const active = id === state.scenarioId;
     ctx.save();
     ctx.strokeStyle = SSP_PROFILES[id].color;
@@ -220,6 +220,29 @@ function drawSSPChart(canvas, state, isDark) {
       const py = pad.t + ph - (Math.min(5, pt.deltaTC) / 5) * ph;
       if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
     });
+    ctx.stroke();
+    ctx.restore();
+  }
+  // Custom policy curve driven by live emissionCutPct & forestSinkPct
+  {
+    const active = state.scenarioId === 'custom';
+    ctx.save();
+    ctx.strokeStyle = '#a855f7';
+    ctx.lineWidth = active ? 2.8 : 1.5;
+    if (!active) ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    let started = false;
+    for (let yr = 1850; yr <= 2100; yr += 10) {
+      const pt = computeScenarioAtYear({
+        scenarioId: 'custom',
+        year: yr,
+        emissionCutPct: state.emissionCutPct,
+        forestSinkPct: state.forestSinkPct
+      });
+      const px = pad.l + ((pt.year - 1850) / 250) * pw;
+      const py = pad.t + ph - (Math.min(5, pt.deltaTC) / 5) * ph;
+      if (!started) { ctx.moveTo(px, py); started = true; } else ctx.lineTo(px, py);
+    }
     ctx.stroke();
     ctx.restore();
   }

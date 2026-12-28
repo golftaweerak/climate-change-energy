@@ -3,23 +3,56 @@
  * Pure ES Module (zero DOM/Canvas imports).
  */
 
-import { computeEnergyBudget } from './physics-energy-budget.js?v=6';
-import { computeMilankovitchState, computeVolcanoImpact, computeTectonicClimate, computeSolarCycleState, computePaleoProxyState } from './physics-milankovitch.js?v=6';
-import { computeFeedbackSystem, computeCloudRadiativeEffect } from './physics-feedbacks.js?v=6';
-import { computeScenarioAtYear, computeSeaLevelRise } from './physics-scenarios-slr.js?v=6';
+import { computeEnergyBudget } from './physics-energy-budget.js?v=20';
+import { computeMilankovitchState, computeVolcanoImpact, computeTectonicClimate, computeSolarCycleState, computePaleoProxyState } from './physics-milankovitch.js?v=20';
+import { computeFeedbackSystem, computeCloudRadiativeEffect } from './physics-feedbacks.js?v=20';
+import { computeScenarioAtYear, computeSeaLevelRise } from './physics-scenarios-slr.js?v=20';
+
+export const GLOSSARY_TERMS = {
+  RadiativeForcing: {
+    term: 'Radiative Forcing (W/m²)',
+    titleTh: 'แรงกระตุ้นการแผ่รังสี',
+    descTh: 'ผลต่างระหว่างพลังงานรังสีที่โลกได้รับกับที่แผ่ออกสู่อวกาศเมื่อเทียบกับยุคก่อนอุตสาหกรรม ค่าบวกทำให้โลกอุ่นขึ้น ค่าลบทำให้เย็นลง'
+  },
+  ECS: {
+    term: 'ECS',
+    titleTh: 'ความไวภูมิอากาศสมดุล',
+    descTh: 'อุณหภูมิเฉลี่ยผิวโลกที่เพิ่มขึ้นในระยะยาวเมื่อความเข้มข้น CO₂ เพิ่มเป็น 2 เท่าและระบบเข้าสู่สมดุลใหม่ (ราว 3 °C)'
+  },
+  Albedo: {
+    term: 'Albedo',
+    titleTh: 'อัตราส่วนการสะท้อนแสง',
+    descTh: 'สัดส่วนพลังงานแสงอาทิตย์ที่พื้นผิวสะท้อนกลับ (0 = ดูดกลืนหมด, 1 = สะท้อนหมด) หิมะ/น้ำแข็งมีอัลบีโดสูง ส่วนมหาสมุทรมีค่าต่ำ'
+  },
+  ppm: {
+    term: 'ppm',
+    titleTh: 'ส่วนในล้านส่วน',
+    descTh: 'หน่วยวัดความเข้มข้นแก๊สในบรรยากาศ เช่น CO₂ 420 ppm หมายถึงมีโมเลกุล CO₂ 420 โมเลกุลต่ออากาศ 1,000,000 โมเลกุล'
+  },
+  OpticalWindow: {
+    term: 'Optical Window',
+    titleTh: 'หน้าต่างบรรยากาศ',
+    descTh: 'ช่วงความยาวคลื่นที่บรรยากาศโปร่งใสและยอมให้รังสีผ่านได้ง่าย เช่น แสงที่ตามองเห็นและช่วงอินฟราเรด 8–12 µm'
+  },
+  Permafrost: {
+    term: 'Permafrost',
+    titleTh: 'ชั้นดินเยือกแข็งคงตัว',
+    descTh: 'ดินและตะกอนที่แช่แข็งต่อเนื่องนานกว่า 2 ปีในแถบอาร์กติก เมื่อละลายจะปล่อยแก๊ส CO₂ และ CH₄ เกิดป้อนกลับเสริมความร้อน'
+  }
+};
 
 export const QUICK_SCENARIOS = [
   {
     id: 'preindustrial', mode: 'mode1', subView: '1A',
     titleTh: 'สมดุลก่อนยุคอุตสาหกรรม',
     descTh: 'CO₂ 280 ppm สมดุล 100 หน่วย (สะท้อน 30, ดูดกลืน 70, +15 °C)',
-    patch: { activeMode: 'mode1', mode1SubView: '1A', co2Ppm: 280, ch4Ppb: 720, n2oPpb: 270, cloudCoverPct: 50, surfaceAlbedo: 0.13, aerosolPct: 15, waterVaporPct: 100, ghgEnabled: true }
+    patch: { activeMode: 'mode1', mode1SubView: '1A', co2Ppm: 280, ch4Ppb: 720, n2oPpb: 270, cloudCoverPct: 50, surfaceAlbedo: 0.073, aerosolPct: 15, waterVaporPct: 100, ghgEnabled: true }
   },
   {
     id: 'no-ghg', mode: 'mode1', subView: '1A',
     titleTh: 'โลกไร้แก๊สเรือนกระจก',
     descTh: 'ปิดปรากฏการณ์เรือนกระจก (ε = 0) อุณหภูมิลดเหลือราว −18 °C',
-    patch: { activeMode: 'mode1', mode1SubView: '1A', ghgEnabled: false, co2Ppm: 280, cloudCoverPct: 50, surfaceAlbedo: 0.13, aerosolPct: 15 }
+    patch: { activeMode: 'mode1', mode1SubView: '1A', ghgEnabled: false, co2Ppm: 280, cloudCoverPct: 50, surfaceAlbedo: 0.073, aerosolPct: 15 }
   },
   {
     id: 'high-co2', mode: 'mode1', subView: '1B',

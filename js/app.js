@@ -5,23 +5,33 @@
  * Contextual Sidebar Controls & Offline PWA Registration.
  */
 
-import { computeEnergyBudget } from './core/physics-energy-budget.js?v=6';
-import { computeScenarioAtYear } from './core/physics-scenarios-slr.js?v=6';
-import { QUICK_SCENARIOS, getActiveParamSubview, computeDynamicMechanismSummary } from './core/scenarios.js?v=6';
-import { LAB_MISSIONS, evaluateMission } from './core/missions.js?v=6';
-import { drawStaticBackdrop, getDefaultLayerVisibility } from './render/backdrop.js?v=6';
-import { renderMode1Radiation } from './render/mode1-energy-budget.js?v=6';
-import { renderMode2Milankovitch } from './render/mode2-milankovitch.js?v=6';
-import { renderMode3Feedbacks } from './render/mode3-feedbacks.js?v=6';
-import { renderMode4ScenariosSlr } from './render/mode4-scenarios-slr.js?v=6';
-import { renderLiveCharts } from './render/charts.js?v=6';
+import { computeEnergyBudget } from './core/physics-energy-budget.js?v=20';
+import { computeScenarioAtYear } from './core/physics-scenarios-slr.js?v=20';
+import { QUICK_SCENARIOS, GLOSSARY_TERMS, getActiveParamSubview, computeDynamicMechanismSummary } from './core/scenarios.js?v=20';
+import { LAB_MISSIONS, evaluateMission, canUnlockMissionSolve } from './core/missions.js?v=20';
+import { drawStaticBackdrop, getDefaultLayerVisibility } from './render/backdrop.js?v=20';
+import { renderMode1Radiation } from './render/mode1-energy-budget.js?v=20';
+import { renderMode2Milankovitch } from './render/mode2-milankovitch.js?v=20';
+import { renderMode3Feedbacks } from './render/mode3-feedbacks.js?v=20';
+import { renderMode4ScenariosSlr } from './render/mode4-scenarios-slr.js?v=20';
+import { renderLiveCharts } from './render/charts.js?v=20';
 import { loadGeoData } from '../share/realworld/cartography-engine.js?v=10';
 import { disposeGlobeEngine } from '../share/realworld/globe-engine.js?v=10';
 import { disposeClimateDioramaEngine } from '../share/realworld/climate-diorama-engine.js?v=10';
 
 const TIP_KEY = 'cc_tip_dismissed_v1';
 const MISSIONS_DONE_KEY = 'cc_missions_done_v1';
+const SHOW_ALL_PARAMS_KEY = 'cc_show_all_params_v1';
 const SPEEDS = [0.5, 1, 2];
+
+const ADVANCED_KEYS_BY_SUBVIEW = {
+  '1A,1B': ['ch4Ppb', 'cloudCoverPct', 'aerosolPct'],
+  '2A': ['precessionDeg'],
+  '2B': ['volcanoYear'],
+  '2C': ['paleoKyr'],
+  '3A': ['enablePlanck', 'iceAlbedoGain', 'waterVaporGain', 'permafrostGain'],
+  '4A': ['emissionCutPct', 'forestSinkPct']
+};
 
 const SUB_VIEWS = {
   mode1: [
@@ -54,7 +64,7 @@ const DEFAULT_STATE = {
   ch4Ppb: 720,
   n2oPpb: 270,
   cloudCoverPct: 50,
-  surfaceAlbedo: 0.13,
+  surfaceAlbedo: 0.073,
   aerosolPct: 15,
   waterVaporPct: 100,
   ghgEnabled: true,
@@ -127,6 +137,11 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
   let lastDtSec = 0;
 
   let activeMissionId = null;
+  let missionAttemptCount = 0;
+  let missionHintViewed = false;
+  let missionSolveRevealed = false;
+  let showAllParams = false;
+  try { showAllParams = localStorage.getItem(SHOW_ALL_PARAMS_KEY) === '1'; } catch { /* ignore */ }
   let completedMissions = new Set();
   try {
     const raw = JSON.parse(localStorage.getItem(MISSIONS_DONE_KEY) || '[]');
@@ -273,6 +288,62 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
     }
   }
 
+  function syncShowAllParams(persist = false) {
+    const chk = document.getElementById('chkShowAllParams');
+    if (chk) chk.checked = showAllParams;
+    if (persist) {
+      try { localStorage.setItem(SHOW_ALL_PARAMS_KEY, showAllParams ? '1' : '0'); } catch { /* ignore */ }
+    }
+    document.querySelectorAll('.cc-advanced-details').forEach((det) => {
+      if (showAllParams) det.open = true;
+    });
+  }
+
+  function syncAdvancedIndicators() {
+    document.querySelectorAll('.cc-advanced-details[data-adv-subview]').forEach((det) => {
+      const sv = det.getAttribute('data-adv-subview');
+      const keys = ADVANCED_KEYS_BY_SUBVIEW[sv] || [];
+      let modified = 0;
+      for (const k of keys) {
+        if (state[k] !== DEFAULT_STATE[k]) modified += 1;
+      }
+      const badge = det.querySelector('.cc-adv-badge');
+      if (badge) {
+        if (modified > 0) {
+          badge.hidden = false;
+          badge.textContent = `ปรับแล้ว ${modified}`;
+        } else {
+          badge.hidden = true;
+          badge.textContent = '';
+        }
+      }
+    });
+  }
+
+  function autoExpandAdvancedForPatch(subview, patch) {
+    if (!patch) return;
+    document.querySelectorAll('.cc-advanced-details[data-adv-subview]').forEach((det) => {
+      const raw = det.getAttribute('data-adv-subview') || '';
+      if (subview && !raw.split(',').includes(subview)) return;
+      const keys = ADVANCED_KEYS_BY_SUBVIEW[raw] || [];
+      if (keys.some((k) => Object.prototype.hasOwnProperty.call(patch, k))) det.open = true;
+    });
+  }
+
+  function recordMissionAttempt() {
+    if (!activeMissionId) return;
+    missionAttemptCount += 1;
+    syncMissionSolveButton();
+  }
+
+  function syncMissionSolveButton() {
+    const btn = document.getElementById('ccMissionSolveBtn');
+    if (!btn) return;
+    const unlocked = canUnlockMissionSolve({ attempts: missionAttemptCount, hintViewed: missionHintViewed });
+    btn.disabled = !unlocked;
+    btn.title = unlocked ? 'ตั้งค่าเฉลยพร้อมคำอธิบาย' : 'ลองปรับตัวแปรอย่างน้อย 1 ครั้ง หรือกดดูคำใบ้ก่อน';
+  }
+
   function updateMissionHud() {
     if (!missionHud) return;
     if (!activeMissionId) {
@@ -286,9 +357,19 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
     if (!ev) return;
     document.getElementById('ccMissionHudTitle').textContent = ev.mission.titleTh;
     document.getElementById('ccMissionHudGoal').textContent = ev.mission.goalTh;
-    document.getElementById('ccMissionHudBadge').textContent = `${ev.passedCount}/${ev.totalCount}`;
+    document.getElementById('ccMissionHudBadge').textContent = `ขั้นตอนย่อย ${ev.passedCount}/${ev.totalCount}`;
     const ul = document.getElementById('ccMissionHudChecks');
     ul.innerHTML = ev.results.map((r) => `<li class="${r.pass ? 'is-pass' : ''}">${r.pass ? 'ผ่าน:' : 'รอ:'} ${r.label}</li>`).join('');
+    const explainEl = document.getElementById('ccMissionHudExplain');
+    if (explainEl) {
+      if (missionSolveRevealed && ev.mission.solveExplanationTh) {
+        explainEl.textContent = ev.mission.solveExplanationTh;
+        explainEl.hidden = false;
+      } else {
+        explainEl.hidden = true;
+      }
+    }
+    syncMissionSolveButton();
     if (ev.completed && !completedMissions.has(activeMissionId)) {
       completedMissions.add(activeMissionId);
       saveMissions();
@@ -407,10 +488,16 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
 
   function renderQuickControls() {
     if (!quickWrap || !quickBar) return;
-    const allow = quickBarOpen && window.innerWidth < 1100 && window.innerHeight > 540 && state.activeMode !== 'charts';
+    const isMobile3Zone = window.innerWidth < 1024 && window.innerHeight > 540;
+    const allow = (isMobile3Zone || quickBarOpen) && window.innerWidth < 1100 && window.innerHeight > 540 && state.activeMode !== 'charts';
     quickWrap.hidden = !allow;
-    quickToggleBtn?.setAttribute('aria-expanded', String(Boolean(allow)));
-    quickToggleBtn?.classList.toggle('is-active', Boolean(allow));
+    if (quickToggleBtn) {
+      const expanded = isMobile3Zone
+        ? Boolean(document.getElementById('controlSidebar')?.classList.contains('is-open'))
+        : Boolean(allow);
+      quickToggleBtn.setAttribute('aria-expanded', String(expanded));
+      quickToggleBtn.classList.toggle('is-active', expanded);
+    }
     if (!allow) return;
     const sv = getActiveParamSubview(state);
     const chip = (attr, val, active, label) => `<button type="button" class="cc-quick-btn${active ? ' is-active' : ''}" ${attr}="${val}" aria-pressed="${Boolean(active)}">${label}</button>`;
@@ -423,8 +510,8 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
       html = sld('co2Ppm', 'CO₂', 280, 800, 10, state.co2Ppm, `${state.co2Ppm} ppm`)
         + sld('aerosolPct', 'ละอองลอย', 0, 100, 1, state.aerosolPct, `${state.aerosolPct}%`);
     } else if (sv === '2A') {
-      html = sld('eccentricity', 'ความรี', 0.005, 0.06, 0.001, state.eccentricity, Number(state.eccentricity).toFixed(3))
-        + sld('obliquityDeg', 'เอียงแกน', 22.1, 24.5, 0.1, state.obliquityDeg, `${Number(state.obliquityDeg).toFixed(1)}°`);
+      html = sld('eccentricity', 'ความรี', 0.005, 0.058, 0.001, state.eccentricity, Number(state.eccentricity).toFixed(3))
+        + sld('obliquityDeg', 'เอียงแกน', 0, 30, 0.1, state.obliquityDeg, `${Number(state.obliquityDeg).toFixed(1)}°`);
     } else if (sv === '2B') {
       html = `<div class="cc-quick-row">${chip('data-ccq-volguess', 'warm', state.volcanoGuess === 'warm', 'โลกร้อนขึ้น?')}${chip('data-ccq-volguess', 'cool', state.volcanoGuess === 'cool', 'โลกเย็นลง?')}</div>`
         + sld('so2Mt', 'SO₂ ภูเขาไฟ', 0, 60, 2, state.so2Mt, `${state.so2Mt} Mt`)
@@ -433,7 +520,7 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
       html = sld('sunspotNumber', 'จุดมืดดวงอาทิตย์', 0, 220, 5, state.sunspotNumber, `${state.sunspotNumber}`)
         + `<div class="cc-quick-row">${chip('data-ccq-maunder', '1', state.maunderMode, 'ยุคมอนเดอร์')}</div>`;
     } else if (sv === '3A') {
-      html = sld('baseForcingWm2', 'แรงกระตุ้น ΔF', 0, 8.5, 0.1, state.baseForcingWm2, `${Number(state.baseForcingWm2).toFixed(1)} W/m²`)
+      html = sld('baseForcingWm2', 'แรงกระตุ้น ΔF', 1.0, 8.5, 0.1, state.baseForcingWm2, `${Number(state.baseForcingWm2).toFixed(1)} W/m²`)
         + `<div class="cc-quick-row">${chip('data-ccq-fb', 'enableIceAlbedo', state.enableIceAlbedo, 'น้ำแข็ง')}${chip('data-ccq-fb', 'enableWaterVapor', state.enableWaterVapor, 'ไอน้ำ')}${chip('data-ccq-fb', 'enablePermafrost', state.enablePermafrost, 'CH₄')}</div>`;
     } else if (sv === '3B') {
       html = sld('lowCloudPct', 'เมฆต่ำ', 0, 100, 2, state.lowCloudPct, `${state.lowCloudPct}%`)
@@ -478,12 +565,42 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
     bindBtn('[data-ccq-ssp]', (b) => { state.scenarioId = b.getAttribute('data-ccq-ssp'); });
   }
 
+  const openBottomSheetForParams = () => {
+    const sb = document.getElementById('controlSidebar');
+    if (!sb) return;
+    if (!sb.classList.contains('is-open')) document.getElementById('ggSidebarToggleBtn')?.click();
+    document.querySelector('.cc-sb-tab[data-sb-tab="params"]')?.click();
+    quickToggleBtn?.setAttribute('aria-expanded', 'true');
+    quickToggleBtn?.classList.add('is-active');
+  };
+
   quickToggleBtn?.addEventListener('click', () => {
+    if (window.innerWidth < 1024 && window.innerHeight > 540) {
+      const sb = document.getElementById('controlSidebar');
+      if (sb?.classList.contains('is-open')) {
+        document.getElementById('ggSidebarCloseBtn')?.click();
+        quickToggleBtn.setAttribute('aria-expanded', 'false');
+        quickToggleBtn.classList.remove('is-active');
+      } else {
+        openBottomSheetForParams();
+      }
+      return;
+    }
     quickBarOpen = !quickBarOpen;
     dismissTip();
     renderQuickControls();
     invalidateMetrics();
     drawCurrent();
+  });
+
+  document.getElementById('ccChartsSheetBtn')?.addEventListener('click', openBottomSheetForParams);
+  document.getElementById('ggSidebarCloseBtn')?.addEventListener('click', () => {
+    quickToggleBtn?.setAttribute('aria-expanded', 'false');
+    quickToggleBtn?.classList.remove('is-active');
+  });
+  document.getElementById('chkShowAllParams')?.addEventListener('change', (e) => {
+    showAllParams = e.target.checked;
+    syncShowAllParams(true);
   });
 
   function syncControlsFromState(opts = {}) {
@@ -501,7 +618,7 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
     bindChk('chkGhgEnabled', state.ghgEnabled);
     bindVal('slCo2', state.co2Ppm, 'slCo2Val', `${state.co2Ppm} ppm`);
     bindVal('slCh4', state.ch4Ppb, 'slCh4Val', `${state.ch4Ppb} ppb`);
-    bindVal('slAlbedo', state.surfaceAlbedo, 'slAlbedoVal', Number(state.surfaceAlbedo).toFixed(2));
+    bindVal('slAlbedo', state.surfaceAlbedo, 'slAlbedoVal', Number(state.surfaceAlbedo).toFixed(3));
     bindVal('slCloud', state.cloudCoverPct, 'slCloudVal', `${state.cloudCoverPct}%`);
     bindVal('slAerosol', state.aerosolPct, 'slAerosolVal', `${state.aerosolPct}%`);
     bindVal('slEcc', state.eccentricity, 'slEccVal', Number(state.eccentricity).toFixed(3));
@@ -512,7 +629,11 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
     bindVal('slSunspots', state.sunspotNumber, 'slSunspotsVal', `${state.sunspotNumber}`);
     bindChk('chkMaunderMin', state.maunderMode);
     bindVal('slPaleoKyr', state.paleoKyr, 'slPaleoKyrVal', `${state.paleoKyr} kyr`);
-    document.querySelectorAll('[data-paleo-proxy]').forEach((b) => b.classList.toggle('is-active', b.getAttribute('data-paleo-proxy') === state.paleoProxy));
+    document.querySelectorAll('[data-paleo-proxy]').forEach((b) => {
+      const act = b.getAttribute('data-paleo-proxy') === state.paleoProxy;
+      b.classList.toggle('is-active', act);
+      b.setAttribute('aria-pressed', String(act));
+    });
     const spEl = document.getElementById('slSunspots');
     if (spEl) spEl.disabled = Boolean(state.maunderMode);
 
@@ -537,24 +658,38 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
     bindVal('slSeaIce', state.seaIceMeltPct, 'slSeaIceVal', `${state.seaIceMeltPct}%`);
     bindVal('slLandIce', state.landIceMeltPct, 'slLandIceVal', `${state.landIceMeltPct}%`);
 
-    document.querySelectorAll('[data-vol-guess]').forEach((b) => b.classList.toggle('is-active', b.getAttribute('data-vol-guess') === state.volcanoGuess));
-    document.querySelectorAll('[data-m2b-focus]').forEach((b) => b.classList.toggle('is-active', b.getAttribute('data-m2b-focus') === state.mode2BFocus));
+    document.querySelectorAll('[data-vol-guess]').forEach((b) => {
+      const act = b.getAttribute('data-vol-guess') === state.volcanoGuess;
+      b.classList.toggle('is-active', act);
+      b.setAttribute('aria-pressed', String(act));
+    });
+    document.querySelectorAll('[data-m2b-focus]').forEach((b) => {
+      const act = b.getAttribute('data-m2b-focus') === state.mode2BFocus;
+      b.classList.toggle('is-active', act);
+      b.setAttribute('aria-pressed', String(act));
+    });
     document.getElementById('ccVolcanoControls').hidden = state.mode2BFocus !== 'volcano';
     document.getElementById('ccTectonicControls').hidden = state.mode2BFocus !== 'tectonic';
-    document.querySelectorAll('[data-tectonic]').forEach((b) => b.classList.toggle('is-active', b.getAttribute('data-tectonic') === state.tectonicMode));
+    document.querySelectorAll('[data-tectonic]').forEach((b) => {
+      const act = b.getAttribute('data-tectonic') === state.tectonicMode;
+      b.classList.toggle('is-active', act);
+      b.setAttribute('aria-pressed', String(act));
+    });
 
     document.querySelectorAll('[data-layer-sync]').forEach((el) => {
       const k = el.getAttribute('data-layer-sync');
       el.checked = Boolean(state.layers[k]);
     });
     syncDependentSliderStates();
-    if (!opts.skipQuick && quickBarOpen && !quickBar?.contains(document.activeElement)) {
+    syncAdvancedIndicators();
+    if (!opts.skipQuick && (quickBarOpen || (window.innerWidth < 1024 && window.innerHeight > 540)) && !quickBar?.contains(document.activeElement)) {
       renderQuickControls();
     }
   }
 
   function setMode(mode) {
     state.activeMode = mode;
+    document.body.classList.toggle('cc-stage-view', mode !== 'charts');
     document.querySelectorAll('[role="tab"][data-mode]').forEach((btn) => {
       btn.setAttribute('aria-selected', String(btn.getAttribute('data-mode') === mode));
     });
@@ -583,7 +718,7 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
 
   function renderDiscoverLists() {
     const pTxt = document.getElementById('ccMissionProgress');
-    if (pTxt) pTxt.textContent = `ผ่านแล้ว ${completedMissions.size}/${LAB_MISSIONS.length} ภารกิจ`;
+    if (pTxt) pTxt.textContent = `ภารกิจสำเร็จ ${completedMissions.size}/${LAB_MISSIONS.length}`;
     const mList = document.getElementById('ccMissionList');
     if (mList) {
       mList.innerHTML = LAB_MISSIONS.map((m) => `
@@ -594,8 +729,14 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
       mList.querySelectorAll('button').forEach((btn) => {
         btn.addEventListener('click', () => {
           activeMissionId = btn.getAttribute('data-mission');
+          missionAttemptCount = 0;
+          missionHintViewed = false;
+          missionSolveRevealed = false;
           const m = LAB_MISSIONS.find((x) => x.id === activeMissionId);
           document.getElementById('ccMissionHudHint').hidden = true;
+          const exEl = document.getElementById('ccMissionHudExplain');
+          if (exEl) exEl.hidden = true;
+          if (m?.solvePatch) autoExpandAdvancedForPatch(m.solvePatch.mode1SubView || m.solvePatch.mode2SubView || m.solvePatch.mode3SubView || m.solvePatch.mode4SubView, m.solvePatch);
           if (state.activeMode === 'charts' && m?.solvePatch?.activeMode) {
             setMode(m.solvePatch.activeMode);
           } else {
@@ -617,7 +758,9 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
         btn.addEventListener('click', () => {
           const preset = QUICK_SCENARIOS.find((x) => x.id === btn.getAttribute('data-preset'));
           if (!preset) return;
+          recordMissionAttempt();
           Object.assign(state, preset.patch);
+          autoExpandAdvancedForPatch(preset.subView, preset.patch);
           syncControlsFromState();
           setMode(preset.mode);
           collapseSidebarOnMobile();
@@ -651,9 +794,11 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
     const el = document.getElementById(id);
     if (!el) return;
     el.addEventListener('input', () => {
+      recordMissionAttempt();
       state[key] = Number(el.value);
       const valEl = document.getElementById(`${id}Val`);
       if (valEl) valEl.textContent = fmt(state[key]);
+      syncAdvancedIndicators();
       drawCurrent();
     });
   };
@@ -668,7 +813,7 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
   onChk('chkGhgEnabled', 'ghgEnabled');
   onRange('slCo2', 'co2Ppm', (v) => `${v} ppm`);
   onRange('slCh4', 'ch4Ppb', (v) => `${v} ppb`);
-  onRange('slAlbedo', 'surfaceAlbedo', (v) => Number(v).toFixed(2));
+  onRange('slAlbedo', 'surfaceAlbedo', (v) => Number(v).toFixed(3));
   onRange('slCloud', 'cloudCoverPct', (v) => `${v}%`);
   onRange('slAerosol', 'aerosolPct', (v) => `${v}%`);
   onRange('slEcc', 'eccentricity', (v) => Number(v).toFixed(3));
@@ -816,14 +961,19 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
   document.getElementById('ccMissionHintBtn')?.addEventListener('click', () => {
     const ev = evaluateMission(activeMissionId, state);
     if (!ev) return;
+    missionHintViewed = true;
     const h = document.getElementById('ccMissionHudHint');
     h.textContent = ev.mission.hintTh;
     h.hidden = false;
+    syncMissionSolveButton();
   });
   document.getElementById('ccMissionSolveBtn')?.addEventListener('click', () => {
+    if (!canUnlockMissionSolve({ attempts: missionAttemptCount, hintViewed: missionHintViewed })) return;
     const ev = evaluateMission(activeMissionId, state);
     if (!ev) return;
+    missionSolveRevealed = true;
     Object.assign(state, ev.mission.solvePatch);
+    autoExpandAdvancedForPatch(ev.mission.solvePatch.mode1SubView || ev.mission.solvePatch.mode2SubView || ev.mission.solvePatch.mode3SubView || ev.mission.solvePatch.mode4SubView, ev.mission.solvePatch);
     syncControlsFromState();
     setMode(ev.mission.solvePatch.activeMode || state.activeMode);
   });
@@ -953,7 +1103,100 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   }
 
+  // Offline Glossary Popover (hover + click pin + keyboard focus/Escape + viewport clamp)
+  const termPop = document.getElementById('ccTermPopover');
+  let activeTermBtn = null;
+  let termOpenedByHover = false;
+  const closeTermPop = () => {
+    if (!termPop || termPop.hidden) return;
+    termPop.hidden = true;
+    activeTermBtn?.setAttribute('aria-expanded', 'false');
+    activeTermBtn = null;
+    termOpenedByHover = false;
+  };
+  const showTermPop = (trigger, fromHover = false) => {
+    if (!termPop || !trigger) return;
+    const entry = GLOSSARY_TERMS[trigger.getAttribute('data-term')];
+    if (!entry) return;
+    if (activeTermBtn && activeTermBtn !== trigger) activeTermBtn.setAttribute('aria-expanded', 'false');
+    activeTermBtn = trigger;
+    termOpenedByHover = fromHover;
+    trigger.setAttribute('aria-expanded', 'true');
+    termPop.innerHTML = `<strong>${entry.term} — ${entry.titleTh}</strong><p>${entry.descTh}</p>`;
+    termPop.hidden = false;
+    const tr = trigger.getBoundingClientRect();
+    const vw = window.innerWidth || 360;
+    const vh = window.innerHeight || 640;
+    const popW = Math.min(286, Math.max(200, vw - 24));
+    termPop.style.width = `${popW}px`;
+    const popH = Math.max(72, termPop.getBoundingClientRect().height || 96);
+    const left = Math.max(12, Math.min(vw - popW - 12, tr.left + tr.width * 0.5 - popW * 0.5));
+    let top = tr.bottom + 8;
+    if (top + popH > vh - 12) top = Math.max(12, tr.top - popH - 8);
+    termPop.style.left = `${Math.round(left)}px`;
+    termPop.style.top = `${Math.round(top)}px`;
+  };
+  document.querySelectorAll('[data-term]').forEach((btn) => {
+    btn.setAttribute('aria-expanded', 'false');
+    btn.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'touch') showTermPop(btn, true); });
+    btn.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch' && termOpenedByHover) closeTermPop(); });
+    btn.addEventListener('focus', () => showTermPop(btn, true));
+    btn.addEventListener('blur', () => { if (termOpenedByHover) closeTermPop(); });
+    btn.addEventListener('click', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      if (activeTermBtn === btn && termPop && !termPop.hidden && !termOpenedByHover) closeTermPop();
+      else showTermPop(btn, false);
+    });
+  });
+  document.addEventListener('pointerdown', (e) => {
+    if (termPop && !termPop.hidden && !termPop.contains(e.target) && !e.target?.closest?.('[data-term]')) closeTermPop();
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeTermPop(); });
+  window.addEventListener('scroll', () => { if (termOpenedByHover) closeTermPop(); }, true);
+  window.addEventListener('resize', closeTermPop);
+
+  // Mobile bottom-sheet swipe-down-to-close gesture
+  (function initSheetSwipe() {
+    const sb = document.getElementById('controlSidebar');
+    if (!sb) return;
+    const surface = sb.querySelector('.gg-aurora-surface');
+    const bodyEl = sb.querySelector('.gg-sidebar-body');
+    const mql = window.matchMedia?.('(max-width: 1023px) and (min-height: 541px)');
+    let tracking = false, dragging = false, sy = 0, sx = 0, st = 0, dyVal = 0;
+    const resetVis = () => { sb.classList.remove('is-dragging-sheet'); sb.style.removeProperty('--sheet-drag-y'); };
+    sb.addEventListener('touchstart', (e) => {
+      if (!mql?.matches || !sb.classList.contains('is-open') || e.touches.length !== 1) return;
+      const t = e.touches[0], tgt = e.target;
+      const inHead = tgt instanceof Element && !tgt.closest('button,a,input,select') && (tgt.closest('.gg-sidebar-header') || (surface && t.clientY <= surface.getBoundingClientRect().top + 28));
+      const inBodyTop = tgt instanceof Element && bodyEl?.contains(tgt) && bodyEl.scrollTop <= 0 && !tgt.closest('button,a,input,select,summary');
+      if (!inHead && !inBodyTop) return;
+      tracking = true; dragging = false; sx = t.clientX; sy = t.clientY; st = performance.now(); dyVal = 0;
+    }, { passive: true });
+    sb.addEventListener('touchmove', (e) => {
+      if (!tracking || e.touches.length !== 1) return;
+      const t = e.touches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+      if (!dragging) {
+        if (Math.abs(dy) < 6 && Math.abs(dx) < 6) return;
+        if (dy > 6 && dy > Math.abs(dx) * 1.15) { dragging = true; sb.classList.add('is-dragging-sheet'); }
+        else { tracking = false; return; }
+      }
+      dyVal = Math.max(0, dy);
+      sb.style.setProperty('--sheet-drag-y', `${dyVal.toFixed(1)}px`);
+      if (e.cancelable) e.preventDefault();
+    }, { passive: false });
+    sb.addEventListener('touchend', () => {
+      if (!tracking) return;
+      const vy = dyVal / Math.max(16, performance.now() - st);
+      const shouldClose = dragging && (dyVal >= Math.min(84, (surface?.getBoundingClientRect().height || 360) * 0.24) || (dyVal >= 36 && vy >= 0.45));
+      tracking = false; dragging = false; dyVal = 0; resetVis();
+      if (shouldClose) document.getElementById('ggSidebarCloseBtn')?.click();
+    }, { passive: true });
+    sb.addEventListener('touchcancel', () => { tracking = false; dragging = false; dyVal = 0; resetVis(); }, { passive: true });
+  }());
+
   // Initial render
+  document.body.classList.toggle('cc-stage-view', state.activeMode !== 'charts');
+  syncShowAllParams(false);
   renderSubViewBar();
   syncContextualSidebar();
   syncControlsFromState();

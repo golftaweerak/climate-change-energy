@@ -3,8 +3,8 @@
  * Strictly ZERO ctx.roundRect calls on the stage canvas (Textbook-Clean Zero Pill-Badge Rule).
  */
 
-import { computeEnergyBudget, computeEnergySankeyLayout } from '../core/physics-energy-budget.js?v=6';
-import { getCleanLabelColors, flushCleanLabels, drawCleanLabel, drawSoftFbmCloud, drawFbmTerrainStrip } from './backdrop.js?v=6';
+import { computeEnergyBudget, computeEnergySankeyLayout } from '../core/physics-energy-budget.js?v=20';
+import { getCleanLabelColors, flushCleanLabels, drawCleanLabel, drawSoftFbmCloud, drawFbmTerrainStrip } from './backdrop.js?v=20';
 
 const PHOTON_COUNT = 64;
 const photonPhase = new Float32Array(PHOTON_COUNT);
@@ -169,9 +169,17 @@ function render1ASankey(ctx, stageRect, state, timeSec, opts) {
   drawCurvedBand(ctx, L.atmoAbsNode.x - L.innerW * 0.04, L.atmoTopY + 12, L.atmoAbsNode.x, L.atmoAbsNode.y, Math.max(3, (budget.absorbedAtmo / 30) * 12), swColor, true);
   drawCurvedBand(ctx, L.surfaceHitSW.x + 2, L.cloudBox.y + L.cloudBox.h, L.surfaceReflectSW.x, L.groundY, Math.max(2, (budget.reflectedSurface / 30) * 8), swColor, false);
 
+  // Sensible + Latent Heat flux (30 at baseline — closes Surface IN 51+95 = 146 vs OUT 6+110+30 = 146)
+  const lwToAtmo = budget.surfaceLwToAtmo ?? Math.max(0, budget.surfaceEmittedLW - budget.directWindow);
+  const heatFlux = budget.sensibleLatentHeat ?? budget.convectionLatent ?? 0;
+  const heatColor = isDark ? 'rgba(34, 211, 238, 0.80)' : 'rgba(8, 145, 178, 0.84)';
+  if (budget.ghgEnabled && heatFlux > 0.2) {
+    drawCurvedBand(ctx, L.surfaceHeatOut.x, L.groundY, L.heatLayerNode.x, L.heatLayerNode.y, Math.max(3, Math.min(13, (heatFlux / 30) * 9)), heatColor, true);
+  }
+
   // Longwave outgoing (extended to spaceY) + atmospheric window + greenhouse back-radiation
   drawCurvedBand(ctx, L.outgoingWindowEnd.x, L.groundY, L.outgoingWindowEnd.x, L.spaceY + 4, Math.max(2.5, (budget.directWindow / 70) * 18), lwColor, true);
-  drawCurvedBand(ctx, L.surfaceEmitLW.x, L.groundY, L.ghgLayerNode.x, L.ghgLayerNode.y, Math.max(4, Math.min(20, (budget.surfaceEmittedLW / 116) * 16)), lwColor, true);
+  drawCurvedBand(ctx, L.surfaceEmitLW.x, L.groundY, L.ghgLayerNode.x, L.ghgLayerNode.y, Math.max(4, Math.min(20, (lwToAtmo / 110) * 16)), lwColor, true);
   drawCurvedBand(ctx, L.ghgLayerNode.x, L.ghgLayerNode.y, L.outgoingAtmoEnd.x, L.spaceY + 4, Math.max(3, ((budget.outgoingLW - budget.directWindow) / 70) * 18), lwColor, true);
 
   if (budget.ghgEnabled && state.layers?.showBackRadiation !== false) {
@@ -198,6 +206,9 @@ function render1ASankey(ctx, stageRect, state, timeSec, opts) {
   drawPhotonDots(ctx, { x: L.incomingStart.x, y: L.spaceY + 6 }, { x: L.incomingStart.x, y: L.atmoTopY }, '#fef08a', anim, 0.55, 3, 2.5);
   drawPhotonDots(ctx, L.cloudTopCenter, { x: L.cloudTopCenter.x + L.innerW * 0.03, y: L.spaceY }, '#fde047', anim, 0.45, 2, 2.2);
   drawPhotonDots(ctx, { x: L.cloudTopCenter.x, y: L.cloudBox.y + L.cloudBox.h }, L.surfaceHitSW, '#fbbf24', anim, 0.48, 3, 2.3);
+  if (budget.ghgEnabled && heatFlux > 0.2) {
+    drawPhotonDots(ctx, L.surfaceHeatOut, L.heatLayerNode, '#22d3ee', anim, 0.34, 2, 2.1);
+  }
   drawPhotonDots(ctx, L.surfaceEmitLW, L.ghgLayerNode, '#f87171', anim, 0.38, 3, 2.3);
   if (budget.ghgEnabled && state.layers?.showBackRadiation !== false) {
     drawPhotonDots(ctx, L.ghgLayerNode, L.backRadHit, '#fb923c', anim, 0.36, 3, 2.3);
@@ -213,10 +224,16 @@ function render1ASankey(ctx, stageRect, state, timeSec, opts) {
     queue.push({ text: `ผิว ${budget.reflectedSurface}`, sx: L.surfaceReflectSW.x + L.innerW * 0.03, sy: L.spaceY + 26, priority: 2, opts: { fontSize: labelFont - 0.5, tier: 'primary' } });
     queue.push({ text: `ดูดกลืนผิว ${budget.absorbedSurface}`, sx: L.surfaceHitSW.x - 4, sy: L.groundY - 16, priority: 1, opts: { fontSize: labelFont, tier: 'primary' } });
     queue.push({ text: `อากาศดูดกลืน ${budget.absorbedAtmo}`, sx: L.atmoAbsNode.x, sy: L.atmoAbsNode.y + 18, priority: 2, opts: { fontSize: labelFont - 0.5, tier: 'primary' } });
+    if (budget.ghgEnabled && heatFlux > 0.2) {
+      queue.push({ text: `สัมผัส+แฝง ${heatFlux}`, sx: L.heatLayerNode.x - 4, sy: L.heatLayerNode.y + 14, priority: 2, opts: { fontSize: labelFont - 1, tier: 'primary' } });
+    }
+    if (budget.ghgEnabled && lwToAtmo > 0.2) {
+      queue.push({ text: `LW สู่อากาศ ${lwToAtmo}`, sx: (L.surfaceEmitLW.x + L.ghgLayerNode.x) * 0.5 - 6, sy: L.groundY - 38, priority: 2, opts: { fontSize: labelFont - 1, tier: 'primary' } });
+    }
     queue.push({ text: `แผ่อวกาศ ${budget.outgoingLW}`, sx: L.outgoingAtmoEnd.x - 8, sy: L.spaceY + 10, priority: 1, opts: { fontSize: labelFont, tier: 'primary' } });
   }
   if (budget.ghgEnabled && state.layers?.showBackRadiation !== false) {
-    queue.push({ text: 'เรือนกระจกย้อนกลับ', sx: L.backRadHit.x + 4, sy: L.groundY - 26, priority: 1, opts: { fontSize: labelFont - 0.5, tier: 'primary' } });
+    queue.push({ text: showVals ? `ย้อนกลับ ${budget.backRadiation}` : 'เรือนกระจกย้อนกลับ', sx: L.backRadHit.x + 4, sy: L.groundY - 26, priority: 1, opts: { fontSize: labelFont - 0.5, tier: 'primary' } });
   }
   if (showSec) {
     queue.push({ text: 'ขอบบรรยากาศ (TOA)', sx: L.leftX + 10, sy: L.atmoTopY - 12, priority: 2, opts: { fontSize: 10.5, tier: 'primary', align: 'left' } });

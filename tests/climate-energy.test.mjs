@@ -25,8 +25,8 @@ import {
   computeScenarioAtYear,
   computeSeaLevelRise
 } from '../js/core/physics-scenarios-slr.js';
-import { QUICK_SCENARIOS } from '../js/core/scenarios.js';
-import { LAB_MISSIONS, evaluateMission } from '../js/core/missions.js';
+import { QUICK_SCENARIOS, GLOSSARY_TERMS } from '../js/core/scenarios.js';
+import { LAB_MISSIONS, evaluateMission, canUnlockMissionSolve } from '../js/core/missions.js';
 import { renderMode1Radiation } from '../js/render/mode1-energy-budget.js';
 import { renderMode2Milankovitch } from '../js/render/mode2-milankovitch.js';
 import { renderMode3Feedbacks } from '../js/render/mode3-feedbacks.js';
@@ -87,7 +87,7 @@ const BASE_TEST_STATE = {
   ch4Ppb: 720,
   n2oPpb: 270,
   cloudCoverPct: 50,
-  surfaceAlbedo: 0.13,
+  surfaceAlbedo: 0.073,
   aerosolPct: 15,
   waterVaporPct: 100,
   ghgEnabled: true,
@@ -191,13 +191,13 @@ test('Mode 2: Milankovitch cycles, Polaris vs Vega precession, Volcano SO2 & Tec
 });
 
 test('Mode 3: Feedback toggles, Planck damping & Low vs High Cirrus cloud radiative forcing', () => {
-  const fb = computeFeedbackSystem({});
+  const fb = computeFeedbackSystem({ lowCloudPct: 60, highCirrusPct: 40 });
   assert.ok(fb.lambdaPlanck < 0);
   assert.ok(fb.lambdaIceAlbedo > 0);
   assert.ok(fb.lambdaWaterVapor > 0);
   assert.ok(fb.lambdaPermafrost > 0);
-  assert.ok(fb.lambdaLowCloud < 0);
-  assert.ok(fb.lambdaHighCirrus > 0);
+  assert.ok(fb.lambdaLowCloud < 0, 'Increasing low cloud above 50% baseline should give negative feedback');
+  assert.ok(fb.lambdaHighCirrus > 0, 'Increasing high cirrus above 30% baseline should give positive feedback');
   assert.ok(fb.equilibriumDeltaTC > fb.noFeedbackDeltaTC);
   assert.ok(fb.gainFactor > 1.0);
 
@@ -205,6 +205,7 @@ test('Mode 3: Feedback toggles, Planck damping & Low vs High Cirrus cloud radiat
   assert.equal(fbOff.lambdaIceAlbedo, 0);
   assert.equal(fbOff.lambdaWaterVapor, 0);
   assert.equal(fbOff.lambdaPermafrost, 0);
+  assert.equal(fbOff.gainFactor, 1, 'Disabling all positive feedbacks at cloud baseline must yield exact 1.00x gain');
   assert.ok(fb.equilibriumDeltaTC > fbOff.equilibriumDeltaTC);
 
   const cloud = computeCloudRadiativeEffect({ lowCloudPct: 60, highCirrusPct: 40 });
@@ -320,7 +321,7 @@ test('Hygiene: Zero-Emoji, Zero roundRect, Zero stale ?v=1..5, Real-World Engine
   }
 
   const sw = fs.readFileSync(path.join(LAB_ROOT, 'sw.js'), 'utf8');
-  assert.match(sw, /climate-change-energy-v17/);
+  assert.match(sw, /climate-change-energy-v20/);
   for (const asset of [
     'share/vendor/three.module.min.js',
     'share/vendor/d3-geo.min.js',
@@ -358,7 +359,19 @@ test('Hygiene: Zero-Emoji, Zero roundRect, Zero stale ?v=1..5, Real-World Engine
   assert.equal(/function\s+drawTree\b/.test(m4), false, 'mode4-scenarios-slr.js must remove crude triangle drawTree');
   assert.ok(m4.includes('renderGulfSlrDiorama3D'));
 
+  // v19 Golden UX checks: Progressive Disclosure, Mission Solve Lock, Glossary, Zero Banned Acronyms
   const html = fs.readFileSync(path.join(LAB_ROOT, 'index.html'), 'utf8');
+  assert.ok(html.includes('id="chkShowAllParams"'), 'Missing เปิดทุกตัวแปร toggle');
+  assert.ok(html.includes('cc-advanced-details'), 'Missing Progressive Disclosure details');
+  assert.ok(html.includes('id="ccChartsSheetBtn"') && !/id="ccChartsSheetBtn"[^>]*\bhidden\b/.test(html), '#ccChartsSheetBtn must be accessible without static hidden');
+  assert.equal(/ว30162|สสวท|สอวน|IPST|POSN/.test(html), false, 'index.html must not contain banned curriculum acronyms');
+  assert.equal(canUnlockMissionSolve({ attempts: 0, hintViewed: false }), false);
+  assert.equal(canUnlockMissionSolve({ attempts: 1, hintViewed: false }), true);
+  assert.equal(canUnlockMissionSolve({ attempts: 0, hintViewed: true }), true);
+  for (const m of LAB_MISSIONS) assert.ok(m.solveExplanationTh && m.solveExplanationTh.length > 10, `Missing solveExplanationTh on ${m.id}`);
+  for (const k of ['RadiativeForcing', 'ECS', 'Albedo', 'ppm', 'OpticalWindow', 'Permafrost']) {
+    assert.ok(GLOSSARY_TERMS[k]?.descTh, `Missing glossary term ${k}`);
+  }
   assert.match(html, /id="nightVisionBtn"[^>]*hidden[^>]*data-disable-night-vision="true"/);
   assert.equal(/<option[^>]*(\$|\\text)/.test(html), false);
 
@@ -392,4 +405,18 @@ test('v6: 11-year solar cycle (~0.1% TSI swing), Maunder Minimum, 3 paleoclimate
     assert.equal(ctx.stats.roundRectCalls, 0);
     assert.ok(ctx.stats.fillTextCalls > 0);
   }
+});
+
+test('Round B physics regressions: direct albedo, closed Sankey surface balance & Polaris eccentricity cooling', () => {
+  const highAlb = computeEnergyBudget({ ...BASELINE_PARAMS, surfaceAlbedo: 0.85 });
+  assert.ok(highAlb.reflectedSurface >= 42, `Expected ~85% of surface SW reflected, got ${highAlb.reflectedSurface}`);
+
+  const base = computeEnergyBudget(BASELINE_PARAMS);
+  const surfIn = base.absorbedSurface + base.backRadiation;
+  const surfOut = base.directWindow + base.surfaceLwToAtmo + base.sensibleLatentHeat;
+  assert.ok(Math.abs(surfIn - surfOut) <= 0.2, `Surface budget must close: IN ${surfIn} vs OUT ${surfOut}`);
+
+  const lowEPol = computeMilankovitchState({ eccentricity: 0.005, obliquityDeg: 23.44, precessionDeg: 0 });
+  const highEPol = computeMilankovitchState({ eccentricity: 0.058, obliquityDeg: 23.44, precessionDeg: 0 });
+  assert.ok(highEPol.insolation65N < lowEPol.insolation65N, 'At Polaris 0°, higher eccentricity puts NH summer at aphelion and cools 65°N');
 });
