@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg">
   <link rel="stylesheet" href="./share/aurora-shell.css?v=10">
-  <link rel="stylesheet" href="./styles/main.css?v=20">
+  <link rel="stylesheet" href="./styles/main.css?v=21">
 </head>
 
 <body class="cc-stage-view">
@@ -155,6 +155,9 @@
               <h3 class="cc-card-title">งบประมาณพลังงาน &amp; เรือนกระจก</h3>
               <button type="button" class="cc-term-btn" data-term="RadiativeForcing" aria-label="คำอธิบายแรงกระตุ้นการแผ่รังสี">?</button>
             </div>
+            <div class="cc-glossary-row">
+              <button type="button" class="cc-term-chip" data-term="OpticalWindow">Optical Window</button>
+            </div>
             <label class="cc-switch-row" for="chkGhgEnabled">
               <span>เปิดปรากฏการณ์เรือนกระจก</span>
               <input type="checkbox" id="chkGhgEnabled" checked>
@@ -186,9 +189,6 @@
               <div class="cc-field">
                 <div class="cc-field-head"><label for="slAerosol">ละอองลอย (สะท้อนคลื่นสั้น)</label><span class="cc-val" id="slAerosolVal">15%</span></div>
                 <input type="range" id="slAerosol" min="0" max="100" step="1" value="15">
-              </div>
-              <div class="cc-glossary-row">
-                <button type="button" class="cc-term-chip" data-term="OpticalWindow">Optical Window</button>
               </div>
             </details>
           </div>
@@ -321,11 +321,11 @@
           <div class="gg-rpg-card cc-card cc-subview-group" data-param-subview="3B" hidden>
             <h3 class="cc-card-title">เมฆชั้นต่ำ vs เมฆชั้นสูง (เซอร์รัส)</h3>
             <div class="cc-field">
-              <div class="cc-field-head"><label for="slLowCloud">เมฆชั้นต่ำ 1–2 km (เย็นลง)</label><span class="cc-val" id="slLowCloudVal">50%</span></div>
+              <div class="cc-field-head"><label for="slLowCloud">เมฆชั้นต่ำ 1–2 km</label><span class="cc-val" id="slLowCloudVal">50%</span></div>
               <input type="range" id="slLowCloud" min="0" max="100" step="5" value="50">
             </div>
             <div class="cc-field">
-              <div class="cc-field-head"><label for="slHighCirrus">เมฆสูงเซอร์รัส 9–12 km (อุ่นขึ้น)</label><span class="cc-val" id="slHighCirrusVal">30%</span></div>
+              <div class="cc-field-head"><label for="slHighCirrus">เมฆสูงเซอร์รัส 9–12 km</label><span class="cc-val" id="slHighCirrusVal">30%</span></div>
               <input type="range" id="slHighCirrus" min="0" max="100" step="5" value="30">
             </div>
           </div>
@@ -556,7 +556,7 @@
       <li><strong>สมดุล 100 หน่วย:</strong> สะท้อนรวม 30 (อากาศ 6 + เมฆ 20 + ผิว 4) ดูดกลืนรวม 70 (อากาศ 19 + ผิว 51)</li>
       <li><strong>มิลานโควิตช์:</strong> ความรี (100,000 ปี), แกนเอียง (41,000 ปี), การส่ายแกน (26,000 ปี ชี้ดาวเหนือ vs ดาวเวกา)</li>
       <li><strong>จุดมืดดวงอาทิตย์ &amp; บรรพภูมิอากาศ:</strong> วัฏจักร 11 ปี (Maunder Minimum) และหลักฐานตัวแทน 3 ชนิด ได้แก่ แกนน้ำแข็ง 800,000 ปี, วงปีไม้ และปะการัง/ฟอรามินิเฟอรา</li>
-      <li><strong>วงจรป้อนกลับ 3 มิติ:</strong> น้ำแข็ง–อัลบีโด, ไอน้ำ และเพอร์มาฟรอสต์คายมีเทน (CH<sub>4</sub>) พร้อมฉากทัศน์ SSP &amp; ระดับน้ำทะเลอ่าวไทย</li>
+      <li><strong>วงจรป้อนกลับ 3 มิติ:</strong> น้ำแข็ง–อัลบีโด, ไอน้ำ และเพอร์มาฟรอสต์คายมีเทน (CH₄) พร้อมฉากทัศน์ SSP &amp; ระดับน้ำทะเลอ่าวไทย</li>
       <li><strong>ระดับน้ำทะเล:</strong> น้ำแข็งลอยน้ำในทะเลละลายเพิ่มระดับน้ำโดยตรง = 0.0 mm ตามหลักอาร์คิมิดีส</li>
     </ul>
     <form method="dialog" style="text-align:right;"><button type="submit" class="cc-chip-btn is-active" autofocus>เข้าใจแล้ว</button></form>
@@ -566,7 +566,7 @@
 
   <script type="module">
     import { initAuroraSidebar, toggleColorMode } from './share/aurora-sidebar.js?v=10';
-    import { initClimateApp } from './js/app.js?v=20';
+    import { initClimateApp } from './js/app.js?v=21';
     initClimateApp({ initAuroraSidebar, toggleColorMode });
   </script>
 </body>
