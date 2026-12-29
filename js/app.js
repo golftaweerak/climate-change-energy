@@ -5,19 +5,30 @@
  * Contextual Sidebar Controls & Offline PWA Registration.
  */
 
-import { computeEnergyBudget } from './core/physics-energy-budget.js?v=22';
-import { computeScenarioAtYear } from './core/physics-scenarios-slr.js?v=22';
-import { QUICK_SCENARIOS, GLOSSARY_TERMS, getActiveParamSubview, computeDynamicMechanismSummary } from './core/scenarios.js?v=22';
-import { LAB_MISSIONS, evaluateMission, canUnlockMissionSolve } from './core/missions.js?v=22';
-import { drawStaticBackdrop, getDefaultLayerVisibility } from './render/backdrop.js?v=22';
-import { renderMode1Radiation } from './render/mode1-energy-budget.js?v=22';
-import { renderMode2Milankovitch } from './render/mode2-milankovitch.js?v=22';
-import { renderMode3Feedbacks } from './render/mode3-feedbacks.js?v=22';
-import { renderMode4ScenariosSlr } from './render/mode4-scenarios-slr.js?v=22';
-import { renderLiveCharts } from './render/charts.js?v=22';
+import { computeEnergyBudget } from './core/physics-energy-budget.js?v=23';
+import { computeScenarioAtYear } from './core/physics-scenarios-slr.js?v=23';
+import { QUICK_SCENARIOS, GLOSSARY_TERMS, getActiveParamSubview, computeDynamicMechanismSummary } from './core/scenarios.js?v=23';
+import { LAB_MISSIONS, evaluateMission, canUnlockMissionSolve } from './core/missions.js?v=23';
+import { drawStaticBackdrop, getDefaultLayerVisibility } from './render/backdrop.js?v=23';
+import { renderMode1Radiation } from './render/mode1-energy-budget.js?v=23';
+import { renderMode2Milankovitch } from './render/mode2-milankovitch.js?v=23';
+import { renderMode3Feedbacks } from './render/mode3-feedbacks.js?v=23';
+import { renderMode4ScenariosSlr } from './render/mode4-scenarios-slr.js?v=23';
+import { renderLiveCharts } from './render/charts.js?v=23';
 import { loadGeoData } from '../share/realworld/cartography-engine.js?v=10';
 import { disposeGlobeEngine } from '../share/realworld/globe-engine.js?v=10';
 import { disposeClimateDioramaEngine } from '../share/realworld/climate-diorama-engine.js?v=10';
+import {
+  registerLabMissions,
+  recordMissionComplete,
+  markMissionAssisted,
+  clearMissionAssisted,
+  isMissionAssisted,
+  recordSimInteract,
+  bindSimInteractListeners
+} from '../share/sim-gamification.js?v=10';
+
+const LAB_KEY = 'climate-change-energy';
 
 const TIP_KEY = 'cc_tip_dismissed_v1';
 const MISSIONS_DONE_KEY = 'cc_missions_done_v1';
@@ -142,6 +153,7 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
   let missionSolveRevealed = false;
   let showAllParams = false;
   try { showAllParams = localStorage.getItem(SHOW_ALL_PARAMS_KEY) === '1'; } catch { /* ignore */ }
+  const assistedDoneMissions = new Set();
   let completedMissions = new Set();
   try {
     const raw = JSON.parse(localStorage.getItem(MISSIONS_DONE_KEY) || '[]');
@@ -158,6 +170,8 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
     defaultOpenDesktop: true,
     currentLab: 'climate-change-energy'
   });
+  registerLabMissions(LAB_KEY, LAB_MISSIONS.length);
+  bindSimInteractListeners(LAB_KEY);
   syncThemeColorMeta();
 
   const collapseSidebarOnMobile = () => {
@@ -370,10 +384,16 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
       }
     }
     syncMissionSolveButton();
-    if (ev.completed && !completedMissions.has(activeMissionId)) {
-      completedMissions.add(activeMissionId);
-      saveMissions();
-      renderDiscoverLists();
+    if (ev.completed) {
+      const solvedBySelf = !isMissionAssisted(LAB_KEY, activeMissionId);
+      if (!completedMissions.has(activeMissionId) || (solvedBySelf && assistedDoneMissions.has(activeMissionId))) {
+        if (solvedBySelf) assistedDoneMissions.delete(activeMissionId);
+        else assistedDoneMissions.add(activeMissionId);
+        completedMissions.add(activeMissionId);
+        saveMissions();
+        renderDiscoverLists();
+        recordMissionComplete(LAB_KEY, activeMissionId, { solvedBySelf });
+      }
     }
   }
 
@@ -732,6 +752,7 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
           missionAttemptCount = 0;
           missionHintViewed = false;
           missionSolveRevealed = false;
+          clearMissionAssisted(LAB_KEY, activeMissionId);
           const m = LAB_MISSIONS.find((x) => x.id === activeMissionId);
           document.getElementById('ccMissionHudHint').hidden = true;
           const exEl = document.getElementById('ccMissionHudExplain');
@@ -971,6 +992,7 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
     if (!canUnlockMissionSolve({ attempts: missionAttemptCount, hintViewed: missionHintViewed })) return;
     const ev = evaluateMission(activeMissionId, state);
     if (!ev) return;
+    if (!ev.completed) markMissionAssisted(LAB_KEY, activeMissionId);
     missionSolveRevealed = true;
     Object.assign(state, ev.mission.solvePatch);
     autoExpandAdvancedForPatch(ev.mission.solvePatch.mode1SubView || ev.mission.solvePatch.mode2SubView || ev.mission.solvePatch.mode3SubView || ev.mission.solvePatch.mode4SubView, ev.mission.solvePatch);
@@ -979,7 +1001,11 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
   });
 
   // Transport dock
-  document.getElementById('ccPlayBtn')?.addEventListener('click', () => setPlaying(!state.playing));
+  document.getElementById('ccPlayBtn')?.addEventListener('click', () => {
+    const willPlay = !state.playing;
+    setPlaying(willPlay);
+    if (willPlay) recordSimInteract(LAB_KEY, 'run');
+  });
   document.getElementById('ccSpeedBtn')?.addEventListener('click', (e) => {
     state.speedIdx = (state.speedIdx + 1) % SPEEDS.length;
     e.currentTarget.textContent = `${SPEEDS[state.speedIdx]}×`;
@@ -987,6 +1013,7 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
   });
   document.getElementById('ccResetBtn')?.addEventListener('click', () => {
     setPlaying(false);
+    clearMissionAssisted(LAB_KEY);
     simTimeSec = 0;
     camera3d.yawDeg = 28; camera3d.pitchDeg = 30; camera3d.zoom = 1.0;
     camera3d.fbYawDeg = -16; camera3d.fbPitchDeg = 22; camera3d.fbZoom = 1.0;

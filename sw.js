@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'climate-change-energy-';
-const CACHE_NAME = 'climate-change-energy-v22';
+const CACHE_NAME = 'climate-change-energy-v23';
 
 const PRECACHE_URLS = [
   './',
@@ -22,6 +22,7 @@ const PRECACHE_URLS = [
   './js/app.js',
   './share/aurora-shell.css',
   './share/aurora-sidebar.js',
+  './share/sim-gamification.js',
   './share/sims-catalog.js',
   './share/canvas-labels.js',
   './share/math-core.js',
