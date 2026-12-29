@@ -5,16 +5,16 @@
  * Contextual Sidebar Controls & Offline PWA Registration.
  */
 
-import { computeEnergyBudget } from './core/physics-energy-budget.js?v=25';
-import { computeScenarioAtYear } from './core/physics-scenarios-slr.js?v=25';
-import { QUICK_SCENARIOS, GLOSSARY_TERMS, getActiveParamSubview, computeDynamicMechanismSummary } from './core/scenarios.js?v=25';
-import { LAB_MISSIONS, evaluateMission, canUnlockMissionSolve } from './core/missions.js?v=25';
-import { drawStaticBackdrop, getDefaultLayerVisibility } from './render/backdrop.js?v=25';
-import { renderMode1Radiation } from './render/mode1-energy-budget.js?v=25';
-import { renderMode2Milankovitch } from './render/mode2-milankovitch.js?v=25';
-import { renderMode3Feedbacks } from './render/mode3-feedbacks.js?v=25';
-import { renderMode4ScenariosSlr } from './render/mode4-scenarios-slr.js?v=25';
-import { renderLiveCharts } from './render/charts.js?v=25';
+import { computeEnergyBudget } from './core/physics-energy-budget.js?v=26';
+import { computeScenarioAtYear } from './core/physics-scenarios-slr.js?v=26';
+import { QUICK_SCENARIOS, GLOSSARY_TERMS, getActiveParamSubview, computeDynamicMechanismSummary } from './core/scenarios.js?v=26';
+import { LAB_MISSIONS, evaluateMission, canUnlockMissionSolve } from './core/missions.js?v=26';
+import { drawStaticBackdrop, getDefaultLayerVisibility } from './render/backdrop.js?v=26';
+import { renderMode1Radiation } from './render/mode1-energy-budget.js?v=26';
+import { renderMode2Milankovitch } from './render/mode2-milankovitch.js?v=26';
+import { renderMode3Feedbacks } from './render/mode3-feedbacks.js?v=26';
+import { renderMode4ScenariosSlr } from './render/mode4-scenarios-slr.js?v=26';
+import { renderLiveCharts } from './render/charts.js?v=26';
 import { loadGeoData } from '../share/realworld/cartography-engine.js?v=10';
 import { disposeGlobeEngine } from '../share/realworld/globe-engine.js?v=10';
 import { disposeClimateDioramaEngine } from '../share/realworld/climate-diorama-engine.js?v=10';
