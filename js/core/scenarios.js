@@ -3,10 +3,10 @@
  * Pure ES Module (zero DOM/Canvas imports).
  */
 
-import { computeEnergyBudget } from './physics-energy-budget.js??v=27';
-import { computeMilankovitchState, computeVolcanoImpact, computeTectonicClimate, computeSolarCycleState, computePaleoProxyState } from './physics-milankovitch.js??v=27';
-import { computeFeedbackSystem, computeCloudRadiativeEffect } from './physics-feedbacks.js??v=27';
-import { computeScenarioAtYear, computeSeaLevelRise } from './physics-scenarios-slr.js??v=27';
+import { computeEnergyBudget } from './physics-energy-budget.js??v=28';
+import { computeMilankovitchState, computeVolcanoImpact, computeTectonicClimate, computeSolarCycleState, computePaleoProxyState } from './physics-milankovitch.js??v=28';
+import { computeFeedbackSystem, computeCloudRadiativeEffect } from './physics-feedbacks.js??v=28';
+import { computeScenarioAtYear, computeSeaLevelRise } from './physics-scenarios-slr.js??v=28';
 
 export const GLOSSARY_TERMS = {
   RadiativeForcing: {
