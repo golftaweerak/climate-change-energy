@@ -10,8 +10,8 @@ import {
   computeSolarCycleState,
   computeIceCore800KyrSeries,
   computePaleoProxyState
-} from '../core/physics-milankovitch.js?v=24';
-import { getCleanLabelColors, flushCleanLabels, drawCleanLabel, getSoftCloudStamp } from './backdrop.js?v=24';
+} from '../core/physics-milankovitch.js?v=25';
+import { getCleanLabelColors, flushCleanLabels, drawCleanLabel, getSoftCloudStamp } from './backdrop.js?v=25';
 import { renderRealWorldGlobe } from '../../share/realworld/globe-engine.js?v=10';
 import { drawWorldBasemap, clipToProjectionSphere, isPointOnWorldLand } from '../../share/realworld/cartography-engine.js?v=10';
 import { StreamlineField2D } from '../../share/realworld/flow-streamlines.js?v=10';
@@ -161,6 +161,14 @@ function render2AMilankovitch(ctx, stageRect, state, camera, timeSec, opts) {
   const az2 = axisVec.y * sp + az1 * cp;
   const globeSignedTiltDeg = Math.atan2(ax1, ay2) * (180 / Math.PI);
   const globePitchDeg = Math.asin(Math.max(-0.92, Math.min(0.92, az2))) * (180 / Math.PI);
+  const rawSunX = (cFocus - ex) / sunLen3;
+  const rawSunY = 0;
+  const rawSunZ = -ez / sunLen3;
+  const sx1 = rawSunX * cyaw + rawSunZ * syaw;
+  const sz1 = -rawSunX * syaw + rawSunZ * cyaw;
+  const sy2 = rawSunY * cp - sz1 * sp;
+  const sz2 = rawSunY * sp + sz1 * cp;
+  const sMag = Math.hypot(sx1, sy2, sz2) || 1;
 
   const rw = renderRealWorldGlobe(ctx, padRect, {
     cx: earthP.sx,
@@ -170,7 +178,7 @@ function render2AMilankovitch(ctx, stageRect, state, camera, timeSec, opts) {
     pitchDeg: globePitchDeg,
     signedTiltDeg: globeSignedTiltDeg,
     axialTiltDeg: mil.obliquityDeg,
-    sunDir: [(cFocus - ex) / sunLen3, 0.08, -ez / sunLen3],
+    sunDir: [sx1 / sMag, sy2 / sMag, sz2 / sMag],
     ambient: isDark ? 0.22 : 0.34,
     showClouds: true,
     cloudOpacity: 0.42,

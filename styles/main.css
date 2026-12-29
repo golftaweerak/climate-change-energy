@@ -1183,7 +1183,7 @@ html[data-color-mode="dark"] .cc-term-popover {
   cursor: pointer;
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 1100px) {
   .cc-charts-sheet-btn {
     display: none !important;
   }
@@ -1214,8 +1214,8 @@ html[data-color-mode="dark"] .cc-term-popover {
   }
 }
 
-/* Mobile 3-Zone Layout (< 1024px, portrait/standard height) */
-@media (max-width: 1023px) and (min-height: 541px) {
+/* Mobile 3-Zone Layout (< 1100px, portrait/standard height) */
+@media (max-width: 1099px) and (min-height: 541px) {
   body.cc-stage-view main.gg-workspace-main {
     height: 100dvh;
     padding-top: var(--gg-header-height);
@@ -1377,5 +1377,16 @@ html[data-color-mode="dark"] .cc-term-popover {
   .cc-charts-sheet-btn {
     display: inline-flex;
     align-items: center;
+  }
+}
+
+/* Short portrait viewports (600–700px height) */
+@media (max-width: 1099px) and (min-height: 541px) and (max-height: 700px) {
+  body.cc-stage-view .cc-canvas-wrap {
+    min-height: 36dvh;
+  }
+
+  .cc-quick-bar {
+    max-height: 15dvh;
   }
 }

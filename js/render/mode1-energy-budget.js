@@ -3,8 +3,8 @@
  * Strictly ZERO ctx.roundRect calls on the stage canvas (Textbook-Clean Zero Pill-Badge Rule).
  */
 
-import { computeEnergyBudget, computeEnergySankeyLayout } from '../core/physics-energy-budget.js?v=24';
-import { getCleanLabelColors, flushCleanLabels, drawCleanLabel, drawSoftFbmCloud, drawFbmTerrainStrip } from './backdrop.js?v=24';
+import { computeEnergyBudget, computeEnergySankeyLayout } from '../core/physics-energy-budget.js?v=25';
+import { getCleanLabelColors, flushCleanLabels, drawCleanLabel, drawSoftFbmCloud, drawFbmTerrainStrip } from './backdrop.js?v=25';
 
 const PHOTON_COUNT = 64;
 const photonPhase = new Float32Array(PHOTON_COUNT);
