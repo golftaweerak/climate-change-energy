@@ -5,20 +5,20 @@
  * Contextual Sidebar Controls & Offline PWA Registration.
  */
 
-import { computeEnergyBudget } from './core/physics-energy-budget.js?v=39';
-import { computeScenarioAtYear } from './core/physics-scenarios-slr.js?v=39';
-import { QUICK_SCENARIOS, GLOSSARY_TERMS, getActiveParamSubview, computeDynamicMechanismSummary } from './core/scenarios.js?v=39';
-import { LAB_MISSIONS, evaluateMission, canUnlockMissionSolve } from './core/missions.js?v=39';
-import { drawStaticBackdrop, getDefaultLayerVisibility } from './render/backdrop.js?v=39';
-import { renderMode1Radiation } from './render/mode1-energy-budget.js?v=39';
-import { renderMode2Milankovitch } from './render/mode2-milankovitch.js?v=39';
-import { renderMode3Feedbacks } from './render/mode3-feedbacks.js?v=39';
-import { renderMode4ScenariosSlr } from './render/mode4-scenarios-slr.js?v=39';
-import { renderLiveCharts } from './render/charts.js?v=39';
-import { loadGeoData } from '../share/realworld/cartography-engine.js?v=11';
-import { disposeGlobeEngine } from '../share/realworld/globe-engine.js?v=11';
-import { disposeClimateDioramaEngine } from '../share/realworld/climate-diorama-engine.js?v=11';
-import { onWebGLContextChange, registerDprSettleCallback } from '../share/realworld/diorama-core.js?v=11';
+import { computeEnergyBudget } from './core/physics-energy-budget.js?v=40';
+import { computeScenarioAtYear } from './core/physics-scenarios-slr.js?v=40';
+import { QUICK_SCENARIOS, GLOSSARY_TERMS, getActiveParamSubview, computeDynamicMechanismSummary } from './core/scenarios.js?v=40';
+import { LAB_MISSIONS, evaluateMission, canUnlockMissionSolve } from './core/missions.js?v=40';
+import { drawStaticBackdrop, getDefaultLayerVisibility } from './render/backdrop.js?v=40';
+import { renderMode1Radiation } from './render/mode1-energy-budget.js?v=40';
+import { renderMode2Milankovitch } from './render/mode2-milankovitch.js?v=40';
+import { renderMode3Feedbacks } from './render/mode3-feedbacks.js?v=40';
+import { renderMode4ScenariosSlr } from './render/mode4-scenarios-slr.js?v=40';
+import { renderLiveCharts } from './render/charts.js?v=40';
+import { loadGeoData } from '../share/realworld/cartography-engine.js?v=12';
+import { disposeGlobeEngine } from '../share/realworld/globe-engine.js?v=12';
+import { disposeClimateDioramaEngine } from '../share/realworld/climate-diorama-engine.js?v=12';
+import { onWebGLContextChange, registerDprSettleCallback } from '../share/realworld/diorama-core.js?v=12';
 import {
   registerLabMissions,
   recordMissionComplete,
@@ -27,16 +27,16 @@ import {
   isMissionAssisted,
   recordSimInteract,
   bindSimInteractListeners
-} from '../share/sim-gamification.js?v=11';
+} from '../share/sim-gamification.js?v=12';
 
-import { resetCanvasOverlayRects, measureStageHudAvoidRects } from '../share/canvas-labels.js?v=11';
+import { resetCanvasOverlayRects, measureStageHudAvoidRects } from '../share/canvas-labels.js?v=12';
 import {
   parseSimBridgeParams,
   buildQuizEmbedUrl,
   stripEmbedParam,
   copyTextToClipboard,
   initBridgeMessenger
-} from '../share/sim-bridge.js?v=11';
+} from '../share/sim-bridge.js?v=12';
 
 const LAB_KEY = 'climate-change-energy';
 const CC_BRIDGE_SCHEMA = {
@@ -82,7 +82,7 @@ const SUB_VIEWS = {
     { key: '1B', label: 'โมเลกุล & ละอองลอย' }
   ],
   mode2: [
-    { key: '2A', label: 'มิลานโควิตช์ 3 มิติ' },
+    { key: '2A', label: 'มิลานโควิตช์' },
     { key: '2B', label: 'ภูเขาไฟ & ทวีปเลื่อน' },
     { key: '2C', label: 'จุดมืด & บรรพภูมิอากาศ' }
   ],
@@ -261,8 +261,10 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
   }
 
   function getCachedMetrics() {
-    if (cachedMetrics) return cachedMetrics;
     const rect = canvasWrap?.getBoundingClientRect() || canvas?.getBoundingClientRect();
+    const curW = rect && rect.width ? Math.round(rect.width) : 0;
+    if (cachedMetrics && curW > 0 && Math.abs(curW - cachedMetrics.width) >= 2) cachedMetrics = null;
+    if (cachedMetrics) return cachedMetrics;
     const width = Math.max(240, Math.round((rect && rect.width) || window.innerWidth));
     const height = Math.max(220, Math.round((rect && rect.height) || window.innerHeight));
     const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -1087,7 +1089,13 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
     camera3d.yawDeg = 28; camera3d.pitchDeg = 30; camera3d.zoom = 1.0;
     camera3d.fbYawDeg = -16; camera3d.fbPitchDeg = 22; camera3d.fbZoom = 1.0;
     camera3d.slrYawDeg = -22; camera3d.slrPitchDeg = 24; camera3d.slrZoom = 1.0;
-    Object.assign(state, structuredClone(DEFAULT_STATE), { activeMode: state.activeMode });
+    Object.assign(state, structuredClone(DEFAULT_STATE), {
+      activeMode: state.activeMode,
+      mode1SubView: state.mode1SubView,
+      mode2SubView: state.mode2SubView,
+      mode3SubView: state.mode3SubView,
+      mode4SubView: state.mode4SubView
+    });
     Object.assign(state.layers, getDefaultLayerVisibility(window.innerWidth, window.innerHeight));
     renderSubViewBar();
     syncContextualSidebar();

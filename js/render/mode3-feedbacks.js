@@ -4,9 +4,9 @@
  * Uses Float32Array particle pools & Bezier natural clouds (no isolated circles).
  */
 
-import { computeFeedbackSystem, computeCloudRadiativeEffect } from '../core/physics-feedbacks.js?v=39';
-import { getCleanLabelColors, flushCleanLabels, drawCleanLabel, drawSoftFbmCloud, drawSoftFbmCirrus, drawFbmTerrainStrip } from './backdrop.js?v=39';
-import { renderClimateFeedbackDiorama3D } from '../../share/realworld/climate-diorama-engine.js?v=11';
+import { computeFeedbackSystem, computeCloudRadiativeEffect } from '../core/physics-feedbacks.js?v=40';
+import { getCleanLabelColors, flushCleanLabels, drawCleanLabel, drawSoftFbmCloud, drawSoftFbmCirrus, drawFbmTerrainStrip } from './backdrop.js?v=40';
+import { renderClimateFeedbackDiorama3D } from '../../share/realworld/climate-diorama-engine.js?v=12';
 
 const VAPOR_N = 28;
 const CH4_N = 22;

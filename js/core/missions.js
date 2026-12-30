@@ -3,10 +3,10 @@
  * Pure ES Module (zero DOM/Canvas imports).
  */
 
-import { computeEnergyBudget } from './physics-energy-budget.js?v=39';
-import { computeMilankovitchState, computeVolcanoImpact } from './physics-milankovitch.js?v=39';
-import { computeFeedbackSystem, computeCloudRadiativeEffect } from './physics-feedbacks.js?v=39';
-import { computeScenarioAtYear, computeSeaLevelRise } from './physics-scenarios-slr.js?v=39';
+import { computeEnergyBudget } from './physics-energy-budget.js?v=40';
+import { computeMilankovitchState, computeVolcanoImpact } from './physics-milankovitch.js?v=40';
+import { computeFeedbackSystem, computeCloudRadiativeEffect } from './physics-feedbacks.js?v=40';
+import { computeScenarioAtYear, computeSeaLevelRise } from './physics-scenarios-slr.js?v=40';
 
 export function canUnlockMissionSolve({ attempts = 0, hintViewed = false } = {}) {
   return Boolean(Number(attempts) >= 1 || hintViewed);
@@ -55,7 +55,7 @@ export const LAB_MISSIONS = [
     checks: (s) => {
       const m = computeMilankovitchState(s);
       return [
-        { label: 'อยู่ในโหมดมิลานโควิตช์ 3 มิติ', pass: s.activeMode === 'mode2' && s.mode2SubView === '2A' },
+        { label: 'อยู่ในโหมดมิลานโควิตช์', pass: s.activeMode === 'mode2' && s.mode2SubView === '2A' },
         { label: 'แกนโลกส่ายชี้ใกล้ดาวเวกา (150°–210°)', pass: s.precessionDeg >= 150 && s.precessionDeg <= 210 },
         { label: 'รังสีฤดูร้อน 65°N ≥ 510 W/m²', pass: m.insolation65N >= 510 }
       ];
