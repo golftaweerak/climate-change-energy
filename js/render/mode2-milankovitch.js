@@ -10,8 +10,8 @@ import {
   computeSolarCycleState,
   computeIceCore800KyrSeries,
   computePaleoProxyState
-} from '../core/physics-milankovitch.js?v=38';
-import { getCleanLabelColors, flushCleanLabels, drawCleanLabel, getSoftCloudStamp } from './backdrop.js?v=38';
+} from '../core/physics-milankovitch.js?v=39';
+import { getCleanLabelColors, flushCleanLabels, drawCleanLabel, getSoftCloudStamp } from './backdrop.js?v=39';
 import { renderRealWorldGlobe } from '../../share/realworld/globe-engine.js?v=11';
 import { drawWorldBasemap, clipToProjectionSphere, isPointOnWorldLand } from '../../share/realworld/cartography-engine.js?v=11';
 import { StreamlineField2D } from '../../share/realworld/flow-streamlines.js?v=11';
@@ -170,7 +170,7 @@ function render2AMilankovitch(ctx, stageRect, state, camera, timeSec, opts) {
   const sz2 = rawSunY * sp + sz1 * cp;
   const sMag = Math.hypot(sx1, sy2, sz2) || 1;
 
-  const rw = renderRealWorldGlobe(ctx, padRect, {
+  const rw = opts.preferDiagram2D ? { rendered: false } : renderRealWorldGlobe(ctx, padRect, {
     cx: earthP.sx,
     cy: earthP.sy,
     radiusPx: globeR,

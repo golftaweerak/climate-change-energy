@@ -4,8 +4,8 @@
  * Uses Float32Array particle pools & Bezier natural clouds (no isolated circles).
  */
 
-import { computeFeedbackSystem, computeCloudRadiativeEffect } from '../core/physics-feedbacks.js?v=38';
-import { getCleanLabelColors, flushCleanLabels, drawCleanLabel, drawSoftFbmCloud, drawSoftFbmCirrus, drawFbmTerrainStrip } from './backdrop.js?v=38';
+import { computeFeedbackSystem, computeCloudRadiativeEffect } from '../core/physics-feedbacks.js?v=39';
+import { getCleanLabelColors, flushCleanLabels, drawCleanLabel, drawSoftFbmCloud, drawSoftFbmCirrus, drawFbmTerrainStrip } from './backdrop.js?v=39';
 import { renderClimateFeedbackDiorama3D } from '../../share/realworld/climate-diorama-engine.js?v=11';
 
 const VAPOR_N = 28;
@@ -110,7 +110,7 @@ function render3AFeedbackScene(ctx, stageRect, state, timeSec, opts) {
   const anim = state.playing ? timeSec : 0.35;
 
   // WebGL2 3D Polar Ice-Albedo / Water Vapor / Permafrost Diorama (graceful 2D fallback in Node)
-  const dio = renderClimateFeedbackDiorama3D(ctx, { x, y: y + 20, w, h: Math.max(100, h - 26) }, fb, opts.camera3d || {}, anim, { isDark, dpr: opts.dpr || 1 });
+  const dio = opts.preferDiagram2D ? { rendered: false } : renderClimateFeedbackDiorama3D(ctx, { x, y: y + 20, w, h: Math.max(100, h - 26) }, fb, opts.camera3d || {}, anim, { isDark, dpr: opts.dpr || 1 });
   if (dio.rendered) {
     const a = dio.anchors;
     const fs = narrow ? 9.5 : 11;

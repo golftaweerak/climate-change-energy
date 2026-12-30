@@ -4,8 +4,8 @@
  * Strictly ZERO ctx.roundRect calls on the stage canvas (Zero Pill-Badge Rule).
  */
 
-import { computeScenarioAtYear, computeSeaLevelRise } from '../core/physics-scenarios-slr.js?v=38';
-import { getCleanLabelColors, flushCleanLabels, drawCleanLabel, drawOrganicFoliageCluster, getSoftCloudStamp } from './backdrop.js?v=38';
+import { computeScenarioAtYear, computeSeaLevelRise } from '../core/physics-scenarios-slr.js?v=39';
+import { getCleanLabelColors, flushCleanLabels, drawCleanLabel, drawOrganicFoliageCluster, getSoftCloudStamp } from './backdrop.js?v=39';
 import { renderGulfSlrDiorama3D } from '../../share/realworld/climate-diorama-engine.js?v=11';
 
 const BUBBLE_N = 20;
@@ -743,7 +743,7 @@ function render4BArchimedesAndGulf(ctx, stageRect, state, timeSec, opts) {
   const coastTop = tankBot + Math.max(22, h * 0.06);
   const coastBot = y + h - 42;
   const gulfRect = { x: x + 8, y: coastTop, w: w - 16, h: Math.max(92, coastBot - coastTop) };
-  const gulf3D = renderGulfSlrDiorama3D(ctx, gulfRect, slr, sc, opts.camera3d || {}, anim, { isDark, dpr: opts.dpr || 1 });
+  const gulf3D = opts.preferDiagram2D ? { rendered: false } : renderGulfSlrDiorama3D(ctx, gulfRect, slr, sc, opts.camera3d || {}, anim, { isDark, dpr: opts.dpr || 1 });
   if (gulf3D.rendered) {
     const a = gulf3D.anchors;
     const fs = narrow ? 9.5 : 11;

@@ -5,16 +5,16 @@
  * Contextual Sidebar Controls & Offline PWA Registration.
  */
 
-import { computeEnergyBudget } from './core/physics-energy-budget.js?v=38';
-import { computeScenarioAtYear } from './core/physics-scenarios-slr.js?v=38';
-import { QUICK_SCENARIOS, GLOSSARY_TERMS, getActiveParamSubview, computeDynamicMechanismSummary } from './core/scenarios.js?v=38';
-import { LAB_MISSIONS, evaluateMission, canUnlockMissionSolve } from './core/missions.js?v=38';
-import { drawStaticBackdrop, getDefaultLayerVisibility } from './render/backdrop.js?v=38';
-import { renderMode1Radiation } from './render/mode1-energy-budget.js?v=38';
-import { renderMode2Milankovitch } from './render/mode2-milankovitch.js?v=38';
-import { renderMode3Feedbacks } from './render/mode3-feedbacks.js?v=38';
-import { renderMode4ScenariosSlr } from './render/mode4-scenarios-slr.js?v=38';
-import { renderLiveCharts } from './render/charts.js?v=38';
+import { computeEnergyBudget } from './core/physics-energy-budget.js?v=39';
+import { computeScenarioAtYear } from './core/physics-scenarios-slr.js?v=39';
+import { QUICK_SCENARIOS, GLOSSARY_TERMS, getActiveParamSubview, computeDynamicMechanismSummary } from './core/scenarios.js?v=39';
+import { LAB_MISSIONS, evaluateMission, canUnlockMissionSolve } from './core/missions.js?v=39';
+import { drawStaticBackdrop, getDefaultLayerVisibility } from './render/backdrop.js?v=39';
+import { renderMode1Radiation } from './render/mode1-energy-budget.js?v=39';
+import { renderMode2Milankovitch } from './render/mode2-milankovitch.js?v=39';
+import { renderMode3Feedbacks } from './render/mode3-feedbacks.js?v=39';
+import { renderMode4ScenariosSlr } from './render/mode4-scenarios-slr.js?v=39';
+import { renderLiveCharts } from './render/charts.js?v=39';
 import { loadGeoData } from '../share/realworld/cartography-engine.js?v=11';
 import { disposeGlobeEngine } from '../share/realworld/globe-engine.js?v=11';
 import { disposeClimateDioramaEngine } from '../share/realworld/climate-diorama-engine.js?v=11';
@@ -29,7 +29,38 @@ import {
   bindSimInteractListeners
 } from '../share/sim-gamification.js?v=11';
 
+import { resetCanvasOverlayRects, measureStageHudAvoidRects } from '../share/canvas-labels.js?v=11';
+import {
+  parseSimBridgeParams,
+  buildQuizEmbedUrl,
+  stripEmbedParam,
+  copyTextToClipboard,
+  initBridgeMessenger
+} from '../share/sim-bridge.js?v=11';
+
 const LAB_KEY = 'climate-change-energy';
+const CC_BRIDGE_SCHEMA = {
+  validModes: ['mode1', 'mode2', 'mode3', 'mode4', 'charts'],
+  subMap: {
+    '1A': { mode: 'mode1', subKey: 'mode1SubView' }, '1B': { mode: 'mode1', subKey: 'mode1SubView' },
+    '2A': { mode: 'mode2', subKey: 'mode2SubView' }, '2B': { mode: 'mode2', subKey: 'mode2SubView' }, '2C': { mode: 'mode2', subKey: 'mode2SubView' },
+    '3A': { mode: 'mode3', subKey: 'mode3SubView' }, '3B': { mode: 'mode3', subKey: 'mode3SubView' },
+    '4A': { mode: 'mode4', subKey: 'mode4SubView' }, '4B': { mode: 'mode4', subKey: 'mode4SubView' }
+  },
+  fields: [
+    { key: 'co2Ppm', stateKey: 'co2Ppm', type: 'number', min: 180, max: 1000 },
+    { key: 'ch4Ppb', stateKey: 'ch4Ppb', type: 'number', min: 300, max: 3000 },
+    { key: 'cloudCoverPct', stateKey: 'cloudCoverPct', type: 'number', min: 0, max: 100 },
+    { key: 'surfaceAlbedo', stateKey: 'surfaceAlbedo', type: 'number', min: 0.04, max: 0.5 },
+    { key: 'eccentricity', stateKey: 'eccentricity', type: 'number', min: 0, max: 0.06 },
+    { key: 'obliquityDeg', stateKey: 'obliquityDeg', type: 'number', min: 21.5, max: 24.5 },
+    { key: 'so2Mt', stateKey: 'so2Mt', type: 'number', min: 0, max: 100 },
+    { key: 'baseForcingWm2', stateKey: 'baseForcingWm2', type: 'number', min: 0, max: 10 },
+    { key: 'ghgEnabled', stateKey: 'ghgEnabled', type: 'bool' },
+    { key: 'mode2BFocus', stateKey: 'mode2BFocus', type: 'enum', allowed: ['volcano', 'tectonic', 'solar'] },
+    { key: 'tectonicMode', stateKey: 'tectonicMode', type: 'enum', allowed: ['modern', 'pangaea', 'mountain'] }
+  ]
+};
 
 const TIP_KEY = 'cc_tip_dismissed_v1';
 const MISSIONS_DONE_KEY = 'cc_missions_done_v1';
@@ -275,7 +306,11 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
       w: m.width,
       h: Math.max(150, m.height - m.topSafe - m.bottomSafe)
     };
-    const opts = { isDark: m.isDark, dpr: m.dpr, dtSec: state.playing ? lastDtSec : 0, camera3d };
+    resetCanvasOverlayRects();
+    const urlViewCc = (new URLSearchParams(window.location.search || '').get('view') || '').toLowerCase();
+    const preferDiagram2D = document.documentElement.classList.contains('gg-embed-mode') && urlViewCc !== '3d';
+    const hudAvoidRects = measureStageHudAvoidRects(canvas);
+    const opts = { isDark: m.isDark, dpr: m.dpr, dtSec: state.playing ? lastDtSec : 0, camera3d, preferDiagram2D, avoidRects: hudAvoidRects };
 
     let res = { droppedLabels: 0, pillRects: 0 };
     if (state.activeMode === 'mode1') {
@@ -1259,6 +1294,51 @@ window.addEventListener('pagehide', () => {
     sb.addEventListener('touchcancel', () => { tracking = false; dragging = false; dyVal = 0; resetVis(); }, { passive: true });
   }());
 
+  const ccBridgeParsed = parseSimBridgeParams(window.location.search || '', CC_BRIDGE_SCHEMA);
+  if (ccBridgeParsed.isEmbed) document.documentElement.classList.add('gg-embed-mode');
+  if (ccBridgeParsed.patch.activeMode) state.activeMode = ccBridgeParsed.patch.activeMode;
+  for (const [k, v] of Object.entries(ccBridgeParsed.patch)) {
+    if (k !== 'viewMode' && k !== 'g' && k !== 'activeMode' && k in state) state[k] = v;
+  }
+
+  function bindCopyQuizLinkButton(btnId, buildUrlFn) {
+    const btn = document.getElementById(btnId);
+    if (!btn) return;
+    btn.addEventListener('click', async () => {
+      const url = buildUrlFn();
+      const ok = await copyTextToClipboard(url);
+      const span = btn.querySelector('span');
+      const prev = span ? span.textContent : '';
+      if (span) span.textContent = ok ? 'คัดลอกลิงก์แล้ว' : 'คัดลอกไม่สำเร็จ';
+      btn.setAttribute('data-copied', ok ? '1' : '0');
+      window.setTimeout(() => {
+        if (span) span.textContent = prev || 'คัดลอกลิงก์ฝังข้อสอบ';
+        btn.removeAttribute('data-copied');
+      }, 1800);
+    });
+  }
+  function updateEmbedOpenFullHref(btnId) {
+    const btn = document.getElementById(btnId);
+    if (!btn) return;
+    const isEmbed = document.documentElement.classList.contains('gg-embed-mode');
+    btn.hidden = !isEmbed;
+    if (isEmbed) btn.href = stripEmbedParam(window.location.href);
+  }
+
+  bindCopyQuizLinkButton('ccCopyQuizLinkBtn', () => buildQuizEmbedUrl(window.location.href, { mode: state.activeMode, sub: state[`${state.activeMode}SubView`] || '', co2Ppm: state.co2Ppm }));
+  updateEmbedOpenFullHref('ccEmbedOpenFullBtn');
+  const ccBridge = initBridgeMessenger({
+    labSlug: LAB_KEY,
+    onTheme({ colorMode }) {
+      if (colorMode === 'light' || colorMode === 'dark') {
+        document.documentElement.setAttribute('data-color-mode', colorMode);
+        document.documentElement.classList.toggle('dark', colorMode === 'dark');
+        cachedMetrics = null;
+        drawCurrent();
+      }
+    }
+  });
+  ccBridge.notifyReady(state.activeMode);
   // Initial render
   document.body.classList.toggle('cc-stage-view', state.activeMode !== 'charts');
   syncShowAllParams(false);
