@@ -10,11 +10,11 @@ import {
   computeSolarCycleState,
   computeIceCore800KyrSeries,
   computePaleoProxyState
-} from '../core/physics-milankovitch.js?v=41';
-import { getCleanLabelColors, flushCleanLabels, drawCleanLabel, getSoftCloudStamp } from './backdrop.js?v=41';
-import { renderRealWorldGlobe } from '../../share/realworld/globe-engine.js?v=12';
-import { drawWorldBasemap, clipToProjectionSphere, isPointOnWorldLand } from '../../share/realworld/cartography-engine.js?v=12';
-import { StreamlineField2D } from '../../share/realworld/flow-streamlines.js?v=12';
+} from '../core/physics-milankovitch.js?v=42';
+import { getCleanLabelColors, flushCleanLabels, drawCleanLabel, getSoftCloudStamp } from './backdrop.js?v=42';
+import { renderRealWorldGlobe } from '../../share/realworld/globe-engine.js?v=13';
+import { drawWorldBasemap, clipToProjectionSphere, isPointOnWorldLand } from '../../share/realworld/cartography-engine.js?v=13';
+import { StreamlineField2D } from '../../share/realworld/flow-streamlines.js?v=13';
 
 const tectonicFlowField = new StreamlineField2D(900, 5);
 const AERO_N = 48;
@@ -668,8 +668,8 @@ function render2CSunspotAndPaleo(ctx, stageRect, state, timeSec, opts) {
 
   // Synced 800 kyr CO2 (emerald) & Temperature (amber) dual curve
   const ser = computeIceCore800KyrSeries(80);
-  const cx0 = paleoBox.x + 34;
-  const cw = paleoBox.w - 48;
+  const cx0 = paleoBox.x + 36;
+  const cw = Math.max(80, paleoBox.w - 74);
   const cyTop = specY + specH + 18;
   const ch = Math.max(48, chartH - 12);
   ctx.fillStyle = isDark ? 'rgba(9,17,30,0.58)' : 'rgba(241,245,249,0.75)';
@@ -677,6 +677,23 @@ function render2CSunspotAndPaleo(ctx, stageRect, state, timeSec, opts) {
   ctx.strokeStyle = isDark ? 'rgba(148,163,184,0.22)' : 'rgba(15,23,42,0.18)';
   ctx.lineWidth = 1;
   ctx.strokeRect(cx0, cyTop, cw, ch);
+
+  // Left (CO2 ppm) & Right (ΔT °C) Y-axis ticks
+  ctx.font = '500 9px Sarabun, sans-serif';
+  ctx.textAlign = 'right';
+  for (const v of [160, 235, 310]) {
+    const gy = cyTop + ch - ((v - 160) / 150) * ch;
+    ctx.strokeStyle = isDark ? 'rgba(148,163,184,0.12)' : 'rgba(15,23,42,0.08)';
+    ctx.beginPath(); ctx.moveTo(cx0, gy); ctx.lineTo(cx0 + cw, gy); ctx.stroke();
+    ctx.fillStyle = isDark ? '#6ee7b7' : '#047857';
+    ctx.fillText(`${v}`, cx0 - 4, gy + 3);
+  }
+  ctx.textAlign = 'left';
+  for (const dt of [-10, -3, 4]) {
+    const gy = cyTop + ch - ((dt + 10) / 14) * ch;
+    ctx.fillStyle = isDark ? '#fbbf24' : '#b45309';
+    ctx.fillText(`${dt > 0 ? '+' : ''}${dt}°C`, cx0 + cw + 4, gy + 3);
+  }
 
   // CO2 curve (160..310 ppm headroom >=10%)
   ctx.strokeStyle = '#34d399'; ctx.lineWidth = 2.0;

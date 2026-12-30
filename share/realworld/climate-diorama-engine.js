@@ -18,7 +18,7 @@ import {
   createInstancedForest,
   projectWorldPt, getSharedWebGLRenderer, setSharedRendererSize,
   withSceneEnvironment, onWebGLContextChange
-} from './diorama-core.js?v=12';
+} from './diorama-core.js?v=13';
 
 let climateCtxHookBound = false;
 function ensureClimateContextRecovery() {

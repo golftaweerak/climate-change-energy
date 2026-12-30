@@ -10,8 +10,8 @@
   <title>สมดุลพลังงานและการเปลี่ยนแปลงภูมิอากาศ — Climate &amp; Energy Budget Lab</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg">
-  <link rel="stylesheet" href="./share/aurora-shell.css?v=12">
-  <link rel="stylesheet" href="./styles/main.css?v=41">
+  <link rel="stylesheet" href="./share/aurora-shell.css?v=13">
+  <link rel="stylesheet" href="./styles/main.css?v=42">
   <script>try{if(new URLSearchParams(location.search).get('embed')==='1')document.documentElement.classList.add('gg-embed-mode');}catch(e){}</script>
 </head>
 
@@ -138,12 +138,13 @@
           </svg>
         </button>
       </div>
-      <div class="gg-sidebar-body">
-        <div class="cc-sb-tabs" role="tablist" aria-label="แท็บย่อยแผงควบคุม">
+      <div class="cc-sb-tabs" role="tablist" aria-label="แท็บย่อยแผงควบคุม">
           <button type="button" class="cc-sb-tab is-active" data-sb-tab="params" role="tab" aria-selected="true">ตัวแปร</button>
           <button type="button" class="cc-sb-tab" data-sb-tab="discover" role="tab" aria-selected="false">ภารกิจ</button>
           <button type="button" class="cc-sb-tab" data-sb-tab="layers" role="tab" aria-selected="false">แสดงผล</button>
         </div>
+      <div class="gg-sidebar-body">
+        
 
         <!-- Params pane (contextual per active subview + Progressive Disclosure) -->
         <div class="cc-sb-pane" data-sb-pane="params">
@@ -454,7 +455,7 @@
         <div class="cc-mech-body" id="ccMechBody" aria-live="polite">กำลังคำนวณ...</div>
       </div>
 
-      <div class="cc-mission-hud" id="ccMissionHud" hidden role="region" aria-label="เช็กลิสต์ภารกิจสด">
+      <div class="cc-mission-hud" id="ccMissionHud" hidden role="region" aria-label="เช็กลิสต์ภารกิจ">
         <div class="cc-mech-head">
           <div>
             <strong id="ccMissionHudTitle">ภารกิจ</strong>
@@ -504,7 +505,7 @@
 
     <section id="panelCharts" class="cc-tab-panel cc-charts-panel" role="tabpanel" hidden>
       <div class="cc-charts-header">
-        <h2>กราฟวิเคราะห์ข้อมูลสด (เส้นประ = ค่าอ้างอิงพื้นฐาน)</h2>
+        <h2>กราฟวิเคราะห์ข้อมูล (เส้นประ = ค่าอ้างอิงมาตรฐาน)</h2>
         <p>อัปเดตทันทีตามตัวแปรที่ปรับทั้ง 4 โหมด</p>
         <button type="button" id="ccChartsSheetBtn" class="cc-charts-sheet-btn">ปรับตัวแปร &amp; เปิดแผงควบคุม</button>
       </div>
@@ -572,8 +573,8 @@
   <div id="ccTermPopover" class="cc-term-popover" hidden role="tooltip"></div>
 
   <script type="module">
-    import { initAuroraSidebar, toggleColorMode } from './share/aurora-sidebar.js?v=12';
-    import { initClimateApp } from './js/app.js?v=41';
+    import { initAuroraSidebar, toggleColorMode } from './share/aurora-sidebar.js?v=13';
+    import { initClimateApp } from './js/app.js?v=42';
     initClimateApp({ initAuroraSidebar, toggleColorMode });
   </script>
 </body>

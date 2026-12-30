@@ -2,7 +2,7 @@
  * Live Analytical Charts Renderer (4 Cards with Dashed Reference Baselines)
  */
 
-import { computeEnergyBudget, BASELINE_PARAMS } from '../core/physics-energy-budget.js?v=41';
+import { computeEnergyBudget, BASELINE_PARAMS } from '../core/physics-energy-budget.js?v=42';
 import {
   computeMilankovitchState,
   computeMilankovitchSeries,
@@ -10,9 +10,9 @@ import {
   computeVolcanoSeries,
   computeIceCore800KyrSeries,
   computePaleoProxyState
-} from '../core/physics-milankovitch.js?v=41';
-import { computeFeedbackSystem } from '../core/physics-feedbacks.js?v=41';
-import { computeScenarioSeries, computeScenarioAtYear, SSP_PROFILES } from '../core/physics-scenarios-slr.js?v=41';
+} from '../core/physics-milankovitch.js?v=42';
+import { computeFeedbackSystem } from '../core/physics-feedbacks.js?v=42';
+import { computeScenarioSeries, computeScenarioAtYear, SSP_PROFILES } from '../core/physics-scenarios-slr.js?v=42';
 
 function prepCanvas(canvas, isDark) {
   if (!canvas) return null;
@@ -96,7 +96,7 @@ function drawMilankovitchChart(canvas, state, isDark) {
     const ice = computeIceCore800KyrSeries(80);
     const curKyr = state.paleoKyr ?? 20;
     const curProxy = computePaleoProxyState({ proxyType: state.paleoProxy || 'ice-core', sampleKyr: curKyr });
-    const cPad = { l: 44, r: 16, t: 18, b: 42 };
+    const cPad = { l: 44, r: 42, t: 18, b: 42 };
     const cpw = w - cPad.l - cPad.r;
     const cph = h - cPad.t - cPad.b;
     ctx.font = '500 10px Sarabun, sans-serif';
@@ -126,6 +126,13 @@ function drawMilankovitchChart(canvas, state, isDark) {
       if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
     });
     ctx.stroke();
+    // Right Y-axis ticks for ΔT (°C)
+    ctx.fillStyle = isDark ? '#fbbf24' : '#b45309';
+    ctx.textAlign = 'left';
+    for (const dt of [-10, -3, 4]) {
+      const gy = cPad.t + cph - ((dt + 10) / 14) * cph;
+      ctx.fillText(`${dt > 0 ? '+' : ''}${dt}°C`, w - cPad.r + 4, gy + 3);
+    }
     // Live current-state marker dot & vertical guide
     const mx = cPad.l + (Math.max(0, Math.min(800, curKyr)) / 800) * cpw;
     const my = cPad.t + cph - ((Math.max(160, Math.min(310, curProxy.co2Ppm)) - 160) / 150) * cph;
