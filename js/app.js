@@ -5,16 +5,16 @@
  * Contextual Sidebar Controls & Offline PWA Registration.
  */
 
-import { computeEnergyBudget } from './core/physics-energy-budget.js?v=30';
-import { computeScenarioAtYear } from './core/physics-scenarios-slr.js?v=30';
-import { QUICK_SCENARIOS, GLOSSARY_TERMS, getActiveParamSubview, computeDynamicMechanismSummary } from './core/scenarios.js?v=30';
-import { LAB_MISSIONS, evaluateMission, canUnlockMissionSolve } from './core/missions.js?v=30';
-import { drawStaticBackdrop, getDefaultLayerVisibility } from './render/backdrop.js?v=30';
-import { renderMode1Radiation } from './render/mode1-energy-budget.js?v=30';
-import { renderMode2Milankovitch } from './render/mode2-milankovitch.js?v=30';
-import { renderMode3Feedbacks } from './render/mode3-feedbacks.js?v=30';
-import { renderMode4ScenariosSlr } from './render/mode4-scenarios-slr.js?v=30';
-import { renderLiveCharts } from './render/charts.js?v=30';
+import { computeEnergyBudget } from './core/physics-energy-budget.js?v=31';
+import { computeScenarioAtYear } from './core/physics-scenarios-slr.js?v=31';
+import { QUICK_SCENARIOS, GLOSSARY_TERMS, getActiveParamSubview, computeDynamicMechanismSummary } from './core/scenarios.js?v=31';
+import { LAB_MISSIONS, evaluateMission, canUnlockMissionSolve } from './core/missions.js?v=31';
+import { drawStaticBackdrop, getDefaultLayerVisibility } from './render/backdrop.js?v=31';
+import { renderMode1Radiation } from './render/mode1-energy-budget.js?v=31';
+import { renderMode2Milankovitch } from './render/mode2-milankovitch.js?v=31';
+import { renderMode3Feedbacks } from './render/mode3-feedbacks.js?v=31';
+import { renderMode4ScenariosSlr } from './render/mode4-scenarios-slr.js?v=31';
+import { renderLiveCharts } from './render/charts.js?v=31';
 import { loadGeoData } from '../share/realworld/cartography-engine.js?v=10';
 import { disposeGlobeEngine } from '../share/realworld/globe-engine.js?v=10';
 import { disposeClimateDioramaEngine } from '../share/realworld/climate-diorama-engine.js?v=10';
@@ -241,7 +241,13 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
     const mechVisible = Boolean(mechBar && !mechBar.hidden && window.innerWidth >= 1100);
     const extra4B = state.activeMode === 'mode4' && state.mode4SubView === '4B' ? 14 : 0;
     const quickVisible = Boolean(quickBarOpen && window.innerWidth < 1100 && !isShort && state.activeMode !== 'charts');
-    const bottomSafe = isShort ? 56 : (window.innerWidth < 1100 ? (quickVisible ? 236 : 132 + extra4B) : (mechVisible ? 140 : 112));
+    let bottomSafe = isShort ? 56 : (window.innerWidth < 1100 ? (quickVisible ? 236 : 132 + extra4B) : (mechVisible ? 140 : 112));
+    if (missionHud && !missionHud.hidden && !isShort) {
+      const mRect = missionHud.getBoundingClientRect();
+      const stageBot = rect ? rect.bottom : window.innerHeight;
+      const mClear = mRect.height > 0 ? Math.ceil(stageBot - mRect.top) + 24 : 220;
+      bottomSafe = Math.max(bottomSafe, Math.min(Math.round(height * 0.46), mClear));
+    }
     cachedMetrics = { width, height, dpr, topSafe, bottomSafe, isDark: isDarkMode() };
     return cachedMetrics;
   }
@@ -361,12 +367,16 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
   function updateMissionHud() {
     if (!missionHud) return;
     if (!activeMissionId) {
+      const wasVisible = !missionHud.hidden;
       missionHud.hidden = true;
       if (mechBar) mechBar.hidden = false;
+      if (wasVisible) invalidateMetrics();
       return;
     }
+    const wasHidden = missionHud.hidden;
     if (mechBar) mechBar.hidden = true;
     missionHud.hidden = false;
+    if (wasHidden) invalidateMetrics();
     const ev = evaluateMission(activeMissionId, state);
     if (!ev) return;
     document.getElementById('ccMissionHudTitle').textContent = ev.mission.titleTh;
@@ -384,6 +394,7 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
       }
     }
     syncMissionSolveButton();
+    invalidateMetrics();
     if (ev.completed) {
       const solvedBySelf = !isMissionAssisted(LAB_KEY, activeMissionId);
       if (!completedMissions.has(activeMissionId) || (solvedBySelf && assistedDoneMissions.has(activeMissionId))) {
@@ -497,13 +508,29 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
     const setDis = (ids, disabled) => {
       for (const id of ids) {
         const el = document.getElementById(id);
-        if (el) el.disabled = Boolean(disabled);
+        if (el) {
+          el.disabled = Boolean(disabled);
+          el.closest('.cc-field')?.classList.toggle('is-disabled', Boolean(disabled));
+        }
       }
     };
     setDis(['slCo2', 'slCh4'], !state.ghgEnabled);
     setDis(['slIceGain'], !state.enableIceAlbedo);
     setDis(['slWvGain'], !state.enableWaterVapor);
     setDis(['slPfGain'], !state.enablePermafrost);
+    const co2ValEl = document.getElementById('slCo2Val');
+    if (co2ValEl) {
+      co2ValEl.textContent = state.ghgEnabled ? `${state.co2Ppm} ppm` : 'ปิดเรือนกระจก (0 ppm ก๊าซเรือนกระจก)';
+    }
+    const qCo2 = document.getElementById('ccq_co2Ppm');
+    const qCo2Val = document.getElementById('ccqv_co2Ppm');
+    if (qCo2) {
+      qCo2.disabled = !state.ghgEnabled;
+      qCo2.closest('.cc-quick-slider')?.classList.toggle('is-disabled', !state.ghgEnabled);
+    }
+    if (qCo2Val) {
+      qCo2Val.textContent = state.ghgEnabled ? `${state.co2Ppm} ppm` : 'ปิดเรือนกระจก (0 ppm)';
+    }
   }
 
   function renderQuickControls() {
@@ -524,10 +551,10 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
     const sld = (key, label, min, max, step, val, txt) => `<div class="cc-quick-slider"><label for="ccq_${key}">${label}</label><input type="range" id="ccq_${key}" data-ccq-key="${key}" min="${min}" max="${max}" step="${step}" value="${val}"><span class="cc-quick-val" id="ccqv_${key}">${txt}</span></div>`;
     let html = '';
     if (sv === '1A') {
-      html = sld('co2Ppm', 'CO₂', 280, 800, 10, state.co2Ppm, `${state.co2Ppm} ppm`)
+      html = sld('co2Ppm', 'CO₂', 280, 800, 10, state.co2Ppm, state.ghgEnabled ? `${state.co2Ppm} ppm` : 'ปิดเรือนกระจก (0 ppm)')
         + sld('cloudCoverPct', 'เมฆ', 0, 100, 1, state.cloudCoverPct, `${state.cloudCoverPct}%`);
     } else if (sv === '1B') {
-      html = sld('co2Ppm', 'CO₂', 280, 800, 10, state.co2Ppm, `${state.co2Ppm} ppm`)
+      html = sld('co2Ppm', 'CO₂', 280, 800, 10, state.co2Ppm, state.ghgEnabled ? `${state.co2Ppm} ppm` : 'ปิดเรือนกระจก (0 ppm)')
         + sld('aerosolPct', 'ละอองลอย', 0, 100, 1, state.aerosolPct, `${state.aerosolPct}%`);
     } else if (sv === '2A') {
       html = sld('eccentricity', 'ความรี', 0.005, 0.058, 0.001, state.eccentricity, Number(state.eccentricity).toFixed(3))
@@ -636,7 +663,8 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
     };
 
     bindChk('chkGhgEnabled', state.ghgEnabled);
-    bindVal('slCo2', state.co2Ppm, 'slCo2Val', `${state.co2Ppm} ppm`);
+    bindVal('slCo2', state.co2Ppm, 'slCo2Val', state.ghgEnabled ? `${state.co2Ppm} ppm` : 'ปิดเรือนกระจก (0 ppm ก๊าซเรือนกระจก)');
+    syncDependentSliderStates();
     bindVal('slCh4', state.ch4Ppb, 'slCh4Val', `${state.ch4Ppb} ppb`);
     bindVal('slAlbedo', state.surfaceAlbedo, 'slAlbedoVal', Number(state.surfaceAlbedo).toFixed(3));
     bindVal('slCloud', state.cloudCoverPct, 'slCloudVal', `${state.cloudCoverPct}%`);
@@ -762,6 +790,7 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
             setMode(m.solvePatch.activeMode);
           } else {
             updateMissionHud();
+            drawCurrent();
           }
           collapseSidebarOnMobile();
         });
@@ -978,6 +1007,8 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
   document.getElementById('ccMissionHudCloseBtn')?.addEventListener('click', () => {
     activeMissionId = null;
     updateMissionHud();
+    invalidateMetrics();
+    drawCurrent();
   });
   document.getElementById('ccMissionHintBtn')?.addEventListener('click', () => {
     const ev = evaluateMission(activeMissionId, state);
@@ -987,6 +1018,8 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
     h.textContent = ev.mission.hintTh;
     h.hidden = false;
     syncMissionSolveButton();
+    invalidateMetrics();
+    drawCurrent();
   });
   document.getElementById('ccMissionSolveBtn')?.addEventListener('click', () => {
     if (!canUnlockMissionSolve({ attempts: missionAttemptCount, hintViewed: missionHintViewed })) return;

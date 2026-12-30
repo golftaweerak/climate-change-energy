@@ -4,8 +4,8 @@
  * Strictly ZERO ctx.roundRect calls on the stage canvas (Zero Pill-Badge Rule).
  */
 
-import { computeScenarioAtYear, computeSeaLevelRise } from '../core/physics-scenarios-slr.js?v=30';
-import { getCleanLabelColors, flushCleanLabels, drawCleanLabel, drawOrganicFoliageCluster, getSoftCloudStamp } from './backdrop.js?v=30';
+import { computeScenarioAtYear, computeSeaLevelRise } from '../core/physics-scenarios-slr.js?v=31';
+import { getCleanLabelColors, flushCleanLabels, drawCleanLabel, drawOrganicFoliageCluster, getSoftCloudStamp } from './backdrop.js?v=31';
 import { renderGulfSlrDiorama3D } from '../../share/realworld/climate-diorama-engine.js?v=10';
 
 const BUBBLE_N = 20;
@@ -541,9 +541,9 @@ function render4ACarbonAndCoral(ctx, stageRect, state, timeSec, opts) {
     anim
   );
 
-  // Pteropod / shell thickness indicator (right corner of seafloor)
+  // Pteropod / shell thickness indicator (right corner of seafloor, clamped clear of canvas edge)
   const shellR = 13;
-  const shellX = oceanX + oceanW - 30;
+  const shellX = Math.min(oceanX + oceanW - 48, x + w - 54);
   const shellY = seaTopY + 38;
   ctx.strokeStyle = '#f8fafc';
   ctx.lineWidth = Math.max(1.0, (sc.shellThicknessPct / 100) * 4.5);
