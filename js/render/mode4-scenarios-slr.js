@@ -4,8 +4,8 @@
  * Strictly ZERO ctx.roundRect calls on the stage canvas (Zero Pill-Badge Rule).
  */
 
-import { computeScenarioAtYear, computeSeaLevelRise } from '../core/physics-scenarios-slr.js?v=33';
-import { getCleanLabelColors, flushCleanLabels, drawCleanLabel, drawOrganicFoliageCluster, getSoftCloudStamp } from './backdrop.js?v=33';
+import { computeScenarioAtYear, computeSeaLevelRise } from '../core/physics-scenarios-slr.js?v=34';
+import { getCleanLabelColors, flushCleanLabels, drawCleanLabel, drawOrganicFoliageCluster, getSoftCloudStamp } from './backdrop.js?v=34';
 import { renderGulfSlrDiorama3D } from '../../share/realworld/climate-diorama-engine.js?v=10';
 
 const BUBBLE_N = 20;
