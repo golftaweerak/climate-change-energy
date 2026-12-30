@@ -5,19 +5,20 @@
  * Contextual Sidebar Controls & Offline PWA Registration.
  */
 
-import { computeEnergyBudget } from './core/physics-energy-budget.js?v=34';
-import { computeScenarioAtYear } from './core/physics-scenarios-slr.js?v=34';
-import { QUICK_SCENARIOS, GLOSSARY_TERMS, getActiveParamSubview, computeDynamicMechanismSummary } from './core/scenarios.js?v=34';
-import { LAB_MISSIONS, evaluateMission, canUnlockMissionSolve } from './core/missions.js?v=34';
-import { drawStaticBackdrop, getDefaultLayerVisibility } from './render/backdrop.js?v=34';
-import { renderMode1Radiation } from './render/mode1-energy-budget.js?v=34';
-import { renderMode2Milankovitch } from './render/mode2-milankovitch.js?v=34';
-import { renderMode3Feedbacks } from './render/mode3-feedbacks.js?v=34';
-import { renderMode4ScenariosSlr } from './render/mode4-scenarios-slr.js?v=34';
-import { renderLiveCharts } from './render/charts.js?v=34';
+import { computeEnergyBudget } from './core/physics-energy-budget.js?v=35';
+import { computeScenarioAtYear } from './core/physics-scenarios-slr.js?v=35';
+import { QUICK_SCENARIOS, GLOSSARY_TERMS, getActiveParamSubview, computeDynamicMechanismSummary } from './core/scenarios.js?v=35';
+import { LAB_MISSIONS, evaluateMission, canUnlockMissionSolve } from './core/missions.js?v=35';
+import { drawStaticBackdrop, getDefaultLayerVisibility } from './render/backdrop.js?v=35';
+import { renderMode1Radiation } from './render/mode1-energy-budget.js?v=35';
+import { renderMode2Milankovitch } from './render/mode2-milankovitch.js?v=35';
+import { renderMode3Feedbacks } from './render/mode3-feedbacks.js?v=35';
+import { renderMode4ScenariosSlr } from './render/mode4-scenarios-slr.js?v=35';
+import { renderLiveCharts } from './render/charts.js?v=35';
 import { loadGeoData } from '../share/realworld/cartography-engine.js?v=10';
 import { disposeGlobeEngine } from '../share/realworld/globe-engine.js?v=10';
 import { disposeClimateDioramaEngine } from '../share/realworld/climate-diorama-engine.js?v=10';
+import { onWebGLContextChange, registerDprSettleCallback } from '../share/realworld/diorama-core.js?v=10';
 import {
   registerLabMissions,
   recordMissionComplete,
@@ -1109,7 +1110,11 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
     drawFrame();
   }, { passive: false });
 
-  window.addEventListener('pagehide', () => {
+  onWebGLContextChange((ev) => {
+  if (ev === 'restored') drawCurrent();
+});
+registerDprSettleCallback(() => drawCurrent());
+window.addEventListener('pagehide', () => {
     disposeClimateDioramaEngine();
     disposeGlobeEngine();
   });

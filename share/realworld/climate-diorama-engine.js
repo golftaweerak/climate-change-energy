@@ -1,5 +1,5 @@
 /**
- * Aurora Real-World Engine v3 — Orbitable 3D Climate Feedback & Gulf SLR Dioramas (WebGL2)
+ * Aurora Real-World Engine v3.6 — Orbitable 3D Climate Feedback & Gulf SLR Dioramas (WebGL2)
  * ZERO PRIMITIVE TOYS Standard:
  *   - Multi-octave fbm2D / ridgeFbm2D heightmap terrain with closed geological cutaway skirts
  *   - Dynamic sea-ice shelf, live thawed-active-layer / frozen-permafrost cutaway, glowing vapor & CH4 particles
@@ -16,8 +16,18 @@ import {
   getGlowDotTexture, getWaterRippleTexture,
   createFlowRibbon, updateFlowRibbon as coreUpdateFlowRibbon,
   createInstancedForest,
-  projectWorldPt, getSharedWebGLRenderer, setSharedRendererSize
+  projectWorldPt, getSharedWebGLRenderer, setSharedRendererSize,
+  withSceneEnvironment, onWebGLContextChange
 } from './diorama-core.js?v=10';
+
+let climateCtxHookBound = false;
+function ensureClimateContextRecovery() {
+  if (climateCtxHookBound) return;
+  climateCtxHookBound = true;
+  onWebGLContextChange((ev) => {
+    if (ev === 'lost' || ev === 'restored') disposeClimateDioramaEngine();
+  });
+}
 
 function updateFlowRibbon(ribbon, points, radius = null, colorHex = null, headScale = 0.14, segs = 28) {
   return coreUpdateFlowRibbon(ribbon, points, colorHex, headScale, segs, radius);
@@ -406,7 +416,10 @@ export function renderClimateFeedbackDiorama3D(ctx, rect, fb, cameraOpts = {}, t
   const pScale = clamp(0.015 + ((fb.planckEmissionScale ?? 1.0) - 0.95) * 0.25, 0.012, 0.032);
   updateFlowRibbon(s.planckRib, [[2.62, 0.34, 0.1], [2.62, 0.92, 0.1], [2.62, 1.52, 0.1]], pScale, fb.enablePlanck ? 0xef4444 : 0x991b1b, 0.16);
 
-  renderer.render(s.scene, s.camera);
+  ensureClimateContextRecovery();
+  withSceneEnvironment(s.scene, renderer, () => {
+    renderer.render(s.scene, s.camera);
+  }, { isDark: opts?.isDark !== false, preset: 'diorama' });
   ctx.drawImage(renderer.domElement, rect.x, rect.y, w, h);
 
   const tmp = new THREE.Vector3();
@@ -704,7 +717,10 @@ export function renderGulfSlrDiorama3D(ctx, rect, slr, _sc, cameraOpts = {}, tim
   fp.needsUpdate = true;
   s.foamLine.visible = anyDry;
 
-  renderer.render(s.scene, s.camera);
+  ensureClimateContextRecovery();
+  withSceneEnvironment(s.scene, renderer, () => {
+    renderer.render(s.scene, s.camera);
+  }, { isDark: opts?.isDark !== false, preset: 'diorama' });
   ctx.drawImage(renderer.domElement, rect.x, rect.y, w, h);
 
   const tmp = new THREE.Vector3();
