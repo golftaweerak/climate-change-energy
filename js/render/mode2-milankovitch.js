@@ -10,8 +10,8 @@ import {
   computeSolarCycleState,
   computeIceCore800KyrSeries,
   computePaleoProxyState
-} from '../core/physics-milankovitch.js?v=40';
-import { getCleanLabelColors, flushCleanLabels, drawCleanLabel, getSoftCloudStamp } from './backdrop.js?v=40';
+} from '../core/physics-milankovitch.js?v=41';
+import { getCleanLabelColors, flushCleanLabels, drawCleanLabel, getSoftCloudStamp } from './backdrop.js?v=41';
 import { renderRealWorldGlobe } from '../../share/realworld/globe-engine.js?v=12';
 import { drawWorldBasemap, clipToProjectionSphere, isPointOnWorldLand } from '../../share/realworld/cartography-engine.js?v=12';
 import { StreamlineField2D } from '../../share/realworld/flow-streamlines.js?v=12';

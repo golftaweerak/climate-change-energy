@@ -535,6 +535,14 @@ html[data-color-mode="dark"] .gg-main-tabs {
   cursor: pointer;
 }
 
+.cc-field > label {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+  line-height: 1.35;
+}
 .cc-select {
   width: 100%;
   min-height: 0;
