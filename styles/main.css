@@ -50,6 +50,16 @@ body {
   overflow-x: hidden;
 }
 
+/* Crisp frosted-white Light-Mode sidebar (prevents murky greenish-gray tint) */
+html[data-color-mode="light"]:not(.dark) #controlSidebar.gg-aurora-sidebar .gg-aurora-surface,
+html:not(.dark):not([data-color-mode="dark"]) #controlSidebar.gg-aurora-sidebar .gg-aurora-surface {
+  background: rgba(255, 255, 255, 0.90) !important;
+}
+html[data-color-mode="light"]:not(.dark) #controlSidebar.gg-aurora-sidebar .gg-aurora-glow,
+html:not(.dark):not([data-color-mode="dark"]) #controlSidebar.gg-aurora-sidebar .gg-aurora-glow {
+  opacity: 0.22;
+}
+
 /* Mobile Topbar Fixed-Tab Rule: NEVER put backdrop-filter/transform on <header> */
 header.app-header.gg-topbar {
   position: fixed;
