@@ -5,16 +5,16 @@
  * Contextual Sidebar Controls & Offline PWA Registration.
  */
 
-import { computeEnergyBudget } from './core/physics-energy-budget.js?v=29';
-import { computeScenarioAtYear } from './core/physics-scenarios-slr.js?v=29';
-import { QUICK_SCENARIOS, GLOSSARY_TERMS, getActiveParamSubview, computeDynamicMechanismSummary } from './core/scenarios.js?v=29';
-import { LAB_MISSIONS, evaluateMission, canUnlockMissionSolve } from './core/missions.js?v=29';
-import { drawStaticBackdrop, getDefaultLayerVisibility } from './render/backdrop.js?v=29';
-import { renderMode1Radiation } from './render/mode1-energy-budget.js?v=29';
-import { renderMode2Milankovitch } from './render/mode2-milankovitch.js?v=29';
-import { renderMode3Feedbacks } from './render/mode3-feedbacks.js?v=29';
-import { renderMode4ScenariosSlr } from './render/mode4-scenarios-slr.js?v=29';
-import { renderLiveCharts } from './render/charts.js?v=29';
+import { computeEnergyBudget } from './core/physics-energy-budget.js?v=30';
+import { computeScenarioAtYear } from './core/physics-scenarios-slr.js?v=30';
+import { QUICK_SCENARIOS, GLOSSARY_TERMS, getActiveParamSubview, computeDynamicMechanismSummary } from './core/scenarios.js?v=30';
+import { LAB_MISSIONS, evaluateMission, canUnlockMissionSolve } from './core/missions.js?v=30';
+import { drawStaticBackdrop, getDefaultLayerVisibility } from './render/backdrop.js?v=30';
+import { renderMode1Radiation } from './render/mode1-energy-budget.js?v=30';
+import { renderMode2Milankovitch } from './render/mode2-milankovitch.js?v=30';
+import { renderMode3Feedbacks } from './render/mode3-feedbacks.js?v=30';
+import { renderMode4ScenariosSlr } from './render/mode4-scenarios-slr.js?v=30';
+import { renderLiveCharts } from './render/charts.js?v=30';
 import { loadGeoData } from '../share/realworld/cartography-engine.js?v=10';
 import { disposeGlobeEngine } from '../share/realworld/globe-engine.js?v=10';
 import { disposeClimateDioramaEngine } from '../share/realworld/climate-diorama-engine.js?v=10';
@@ -1230,6 +1230,8 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
   renderDiscoverLists();
   drawCurrent();
   loadGeoData().then(() => drawCurrent()).catch(() => {});
+  document.fonts?.ready?.then(() => drawCurrent()).catch(() => {});
+  window.addEventListener('gg-fonts-ready', () => drawCurrent(), { once: true });
 
   window.__ccBudgetSnapshot = () => computeEnergyBudget(state);
 }
