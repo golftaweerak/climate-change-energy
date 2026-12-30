@@ -9,7 +9,7 @@ export {
   labelCollisionGuard,
   drawCleanLabel,
   flushCleanLabels
-} from '../../share/canvas-labels.js?v=10';
+} from '../../share/canvas-labels.js?v=11';
 
 export function getDefaultLayerVisibility(viewportW = 1280, viewportH = 800) {
   const isPortraitMobile = viewportW <= 640 && viewportH > viewportW;
