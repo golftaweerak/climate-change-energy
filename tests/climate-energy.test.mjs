@@ -321,7 +321,7 @@ test('Hygiene: Zero-Emoji, Zero roundRect, Zero stale ?v=1..5, Real-World Engine
   }
 
   const sw = fs.readFileSync(path.join(LAB_ROOT, 'sw.js'), 'utf8');
-  assert.match(sw, /climate-change-energy-v35/);
+  assert.match(sw, /climate-change-energy-v36/);
   for (const asset of [
     'share/vendor/three.module.min.js',
     'share/vendor/d3-geo.min.js',
