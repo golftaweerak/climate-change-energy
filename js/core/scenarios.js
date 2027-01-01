@@ -3,41 +3,53 @@
  * Pure ES Module (zero DOM/Canvas imports).
  */
 
-import { computeEnergyBudget } from './physics-energy-budget.js?v=45';
-import { computeMilankovitchState, computeVolcanoImpact, computeTectonicClimate, computeSolarCycleState, computePaleoProxyState } from './physics-milankovitch.js?v=45';
-import { computeFeedbackSystem, computeCloudRadiativeEffect } from './physics-feedbacks.js?v=45';
-import { computeScenarioAtYear, computeSeaLevelRise } from './physics-scenarios-slr.js?v=45';
+import { computeEnergyBudget } from './physics-energy-budget.js?v=46';
+import { computeMilankovitchState, computeVolcanoImpact, computeTectonicClimate, computeSolarCycleState, computePaleoProxyState } from './physics-milankovitch.js?v=46';
+import { computeFeedbackSystem, computeCloudRadiativeEffect } from './physics-feedbacks.js?v=46';
+import { computeScenarioAtYear, computeSeaLevelRise } from './physics-scenarios-slr.js?v=46';
 
 export const GLOSSARY_TERMS = {
   RadiativeForcing: {
     term: 'Radiative Forcing (W/m²)',
     titleTh: 'แรงกระตุ้นการแผ่รังสี',
-    descTh: 'ผลต่างระหว่างพลังงานรังสีที่โลกได้รับกับที่แผ่ออกสู่อวกาศเมื่อเทียบกับยุคก่อนอุตสาหกรรม ค่าบวกทำให้โลกอุ่นขึ้น ค่าลบทำให้เย็นลง'
+    descTh: 'ผลต่างระหว่างพลังงานรังสีที่โลกได้รับกับที่แผ่ออกสู่อวกาศเมื่อเทียบกับยุคก่อนอุตสาหกรรม ค่าบวกทำให้โลกอุ่นขึ้น ค่าลบทำให้เย็นลง',
+    formulaLatex: '\\Delta F = 5.35\\,\\ln\\!\\left(\\frac{C}{C_0}\\right)\\ \\mathrm{W/m^2}'
   },
   ECS: {
     term: 'ECS',
     titleTh: 'ความไวภูมิอากาศสมดุล',
-    descTh: 'อุณหภูมิเฉลี่ยผิวโลกที่เพิ่มขึ้นในระยะยาวเมื่อความเข้มข้น CO₂ เพิ่มเป็น 2 เท่าและระบบเข้าสู่สมดุลใหม่ (ราว 3 °C)'
+    descTh: 'อุณหภูมิเฉลี่ยผิวโลกที่เพิ่มขึ้นในระยะยาวเมื่อความเข้มข้น CO₂ เพิ่มเป็น 2 เท่าและระบบเข้าสู่สมดุลใหม่ (ราว 3 °C)',
+    formulaLatex: '\\Delta T_{\\mathrm{eq}} = \\frac{\\Delta F_{2\\times}}{-\\Sigma\\lambda} \\approx 3.0\\ ^\\circ\\mathrm{C}'
   },
   Albedo: {
     term: 'Albedo',
     titleTh: 'อัตราส่วนการสะท้อนแสง',
-    descTh: 'สัดส่วนพลังงานแสงอาทิตย์ที่พื้นผิวสะท้อนกลับ (0 = ดูดกลืนหมด, 1 = สะท้อนหมด) หิมะ/น้ำแข็งมีอัลบีโดสูง ส่วนมหาสมุทรมีค่าต่ำ'
+    descTh: 'สัดส่วนพลังงานแสงอาทิตย์ที่พื้นผิวสะท้อนกลับ (0 = ดูดกลืนหมด, 1 = สะท้อนหมด) หิมะ/น้ำแข็งมีอัลบีโดสูง ส่วนมหาสมุทรมีค่าต่ำ',
+    formulaLatex: '\\alpha = \\frac{E_{\\mathrm{reflected}}}{E_{\\mathrm{incident}}},\\quad T_e = \\left[\\frac{S_0(1-\\alpha)}{4\\sigma}\\right]^{1/4}'
+  },
+  Precession: {
+    term: 'Precession',
+    titleTh: 'การส่ายของแกนโลก vs การส่ายเชิงภูมิอากาศ',
+    descTh: 'การส่ายของแกนโลกเทียบดาวฤกษ์ (Axial Precession) มีคาบ ~25,800 ปี (ดาวเหนือ สลับกับ ดาวเวกา) ส่วนการส่ายเชิงภูมิอากาศ (Climatic Precession) เมื่อรวมการหมุนของจุดใกล้สุดดวงอาทิตย์จะมีคาบ ~21,700 ปี ซึ่งกำหนดคาบความเข้มรังสีฤดูร้อน 65°N',
+    formulaLatex: 'T_{\\mathrm{axial}} \\approx 25.8\\ \\mathrm{kyr},\\quad T_{\\mathrm{clim}} \\approx 21.7\\ \\mathrm{kyr}'
   },
   ppm: {
     term: 'ppm',
     titleTh: 'ส่วนในล้านส่วน',
-    descTh: 'หน่วยวัดความเข้มข้นแก๊สในบรรยากาศ เช่น CO₂ 420 ppm หมายถึงมีโมเลกุล CO₂ 420 โมเลกุลต่ออากาศ 1,000,000 โมเลกุล'
+    descTh: 'หน่วยวัดความเข้มข้นแก๊สในบรรยากาศ เช่น CO₂ 420 ppm หมายถึงมีโมเลกุล CO₂ 420 โมเลกุลต่ออากาศ 1,000,000 โมเลกุล',
+    formulaLatex: '1\\ \\mathrm{ppm} = \\frac{1}{10^6}\\ \\mathrm{mol/mol}'
   },
   OpticalWindow: {
     term: 'Optical Window',
     titleTh: 'หน้าต่างบรรยากาศ',
-    descTh: 'ช่วงความยาวคลื่นที่บรรยากาศโปร่งใสและยอมให้รังสีผ่านได้ง่าย เช่น แสงที่ตามองเห็นและช่วงอินฟราเรด 8–12 µm'
+    descTh: 'ช่วงความยาวคลื่นที่บรรยากาศโปร่งใสและยอมให้รังสีผ่านได้ง่าย เช่น แสงที่ตามองเห็นและช่วงอินฟราเรด 8–12 µm',
+    formulaLatex: '\\lambda_{\\mathrm{vis}} \\approx 0.4\\text{–}0.7\\ \\mu\\mathrm{m},\\quad \\lambda_{\\mathrm{IR}} \\approx 8\\text{–}12\\ \\mu\\mathrm{m}'
   },
   Permafrost: {
     term: 'Permafrost',
     titleTh: 'ชั้นดินเยือกแข็งคงตัว',
-    descTh: 'ดินและตะกอนที่แช่แข็งต่อเนื่องนานกว่า 2 ปีในแถบอาร์กติก เมื่อละลายจะปล่อยแก๊ส CO₂ และ CH₄ เกิดป้อนกลับเสริมความร้อน'
+    descTh: 'ดินและตะกอนที่แช่แข็งต่อเนื่องนานกว่า 2 ปีในแถบอาร์กติก เมื่อละลายจะปล่อยแก๊ส CO₂ และ CH₄ เกิดป้อนกลับเสริมความร้อน',
+    formulaLatex: 'T_{\\mathrm{soil}} \\le 0\\ ^\\circ\\mathrm{C}\\ (> 2\\ \\mathrm{yr}) \\implies \\mathrm{CH_4,\\ CO_2}\\uparrow'
   }
 };
 

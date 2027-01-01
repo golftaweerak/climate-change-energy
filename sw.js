@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'climate-change-energy-';
-const CACHE_NAME = 'climate-change-energy-v45';
+const CACHE_NAME = 'climate-change-energy-v46';
 
 const PRECACHE_URLS = [
   './',
@@ -33,13 +33,14 @@ const PRECACHE_URLS = [
   './share/vendor/three.core.min.js',
   './share/vendor/d3-geo.min.js',
   './share/vendor/topojson-client.min.js',
-  './share/geo/world-110m.topo.json',
-  './share/geo/asia-thailand-50m.topo.json',
   './share/realworld/cartography-engine.js',
   './share/realworld/diorama-core.js',
   './share/realworld/globe-engine.js',
   './share/realworld/flow-streamlines.js',
   './share/realworld/climate-diorama-engine.js',
+  './share/realworld/astro-canvas-2d.js',
+  './share/realworld/solar-system-atlas.js',
+  './share/realworld/trajectory-ribbons-3d.js',
   './share/fonts/kanit-500-thai.woff2',
   './share/fonts/kanit-500-latin.woff2',
   './share/fonts/kanit-600-thai.woff2',
@@ -54,6 +55,13 @@ const PRECACHE_URLS = [
   './share/fonts/sarabun-600-latin.woff2',
   './share/fonts/sarabun-700-thai.woff2',
   './share/fonts/sarabun-700-latin.woff2',
+];
+
+const DEFERRED_WARM_URLS = [
+  './share/geo/world-110m.topo.json',
+  './share/geo/asia-thailand-50m.topo.json',
+  './share/assets/planets/earth_day.webp',
+  './share/assets/planets/earth_night.webp'
 ];
 
 function isCacheable(res) {
@@ -92,6 +100,19 @@ self.addEventListener('activate', (event) => {
           .map((oldKey) => caches.delete(oldKey))
       )
     ).then(() => self.clients.claim())
+      .then(() => {
+        setTimeout(() => {
+          caches.open(CACHE_NAME).then((cache) => {
+            Promise.allSettled(
+              DEFERRED_WARM_URLS.map((u) =>
+                cache.match(u, { ignoreSearch: true }).then((hit) =>
+                  hit ? null : fetch(u).then((res) => (isCacheable(res) ? cache.put(u, res) : null)).catch(() => null)
+                )
+              )
+            );
+          }).catch(() => {});
+        }, 2000);
+      })
   );
 });
 
@@ -135,7 +156,7 @@ self.addEventListener('fetch', (event) => {
           }
           return res;
         })
-        .catch(() => matchCurrentCache(req, { ignoreSearch: true }))
+        .catch(() => matchCurrentCache(req, { ignoreSearch: true }).then((cached) => cached || Response.error()))
     );
     return;
   }
@@ -151,7 +172,7 @@ self.addEventListener('fetch', (event) => {
           );
         }
         return res;
-      });
+      }).catch(() => Response.error());
     })
   );
 });

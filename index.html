@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg">
   <link rel="stylesheet" href="./share/aurora-shell.css?v=13">
-  <link rel="stylesheet" href="./styles/main.css?v=45">
+  <link rel="stylesheet" href="./styles/main.css?v=46">
   <script>try{if(new URLSearchParams(location.search).get('embed')==='1')document.documentElement.classList.add('gg-embed-mode');}catch(e){}</script>
 </head>
 
@@ -214,7 +214,7 @@
             <details class="cc-more-details cc-advanced-details" data-adv-subview="2A">
               <summary><span class="cc-adv-summary-label">+ ปัจจัยเพิ่มเติม (<span class="cc-adv-total">1</span>)</span><span class="cc-adv-badge" hidden></span></summary>
               <div class="cc-field">
-                <div class="cc-field-head"><label for="slPrec">การส่ายแกนหมุน (0°=ดาวเหนือ, 180°=ดาวเวกา)</label><span class="cc-val" id="slPrecVal">0°</span></div>
+                <div class="cc-field-head"><span class="cc-field-label-group"><label for="slPrec">การส่ายแกนหมุน (0°=ดาวเหนือ, 180°=ดาวเวกา)</label><button type="button" class="cc-term-btn" data-term="Precession" aria-label="คำอธิบายคาบการส่ายแกนโลกและการส่ายเชิงภูมิอากาศ">?</button></span><span class="cc-val" id="slPrecVal">0°</span></div>
                 <input type="range" id="slPrec" min="0" max="360" step="5" value="0">
               </div>
               <button type="button" class="cc-seg-btn" id="btnResetCam2A" style="width:100%;" data-webgl-only>รีเซ็ตมุมกล้อง</button>
@@ -299,10 +299,10 @@
               <span>เปิดวงจรไอน้ำ</span>
               <input type="checkbox" id="chkFbWv" checked>
             </label>
-            <label class="cc-switch-row" for="chkFbPf">
-              <span class="cc-label-inline">เปิดเพอร์มาฟรอสต์คาย CH₄ <button type="button" class="cc-term-btn" data-term="Permafrost" aria-label="คำอธิบาย Permafrost">?</button></span>
+            <div class="cc-switch-row">
+              <span class="cc-label-inline"><label for="chkFbPf">เปิดเพอร์มาฟรอสต์คาย CH₄</label> <button type="button" class="cc-term-btn" data-term="Permafrost" aria-label="คำอธิบาย Permafrost">?</button></span>
               <input type="checkbox" id="chkFbPf" checked>
-            </label>
+            </div>
             <details class="cc-more-details cc-advanced-details" data-adv-subview="3A">
               <summary><span class="cc-adv-summary-label">+ ปัจจัยเพิ่มเติม (<span class="cc-adv-total">4</span>)</span><span class="cc-adv-badge" hidden></span></summary>
               <label class="cc-switch-row" for="chkFbPlanck">
@@ -512,22 +512,26 @@
       <div class="cc-chart-grid">
         <article class="cc-chart-card">
           <h2>งบประมาณพลังงาน 100 หน่วย</h2>
-          <p>แท่งสี = ค่าปัจจุบัน • เส้นประ = สมดุลก่อนยุคอุตสาหกรรม (30 / 70)</p>
+          <div class="cc-chart-formula" data-latex="E_{\mathrm{in}} = E_{\mathrm{ref}} + E_{\mathrm{abs}} = 100">E<sub>in</sub> = E<sub>ref</sub> + E<sub>abs</sub> = 100</div>
+          <p class="cc-chart-legend"><span class="cc-sw" style="background:#eab308"></span><span>สะท้อน (30)</span><span class="cc-sw" style="background:#f59e0b"></span><span>ดูดกลืน (70)</span><span class="cc-sw" style="background:#dc2626"></span><span>แผ่อวกาศ LW</span><span class="cc-sw cc-sw-dash"></span><span>สมดุลตั้งต้น</span></p>
           <canvas id="ccChartBudget" class="cc-chart-canvas" role="img" aria-label="กราฟงบประมาณพลังงาน 100 หน่วย"></canvas>
         </article>
         <article class="cc-chart-card">
           <h2>รังสีฤดูร้อน 65°N &amp; ภูเขาไฟระเบิด</h2>
-          <p>แสดงวัฏจักรมิลานโควิตช์ 0–100 พันปี หรืออุณหภูมิหลังปะทุ SO₂ 0–5 ปี</p>
+          <div class="cc-chart-formula" data-latex="T_{\mathrm{clim}} \approx 21.7\ \mathrm{kyr},\quad T_{\mathrm{axial}} \approx 25.8\ \mathrm{kyr}">T<sub>clim</sub> ≈ 21.7 kyr, T<sub>axial</sub> ≈ 25.8 kyr</div>
+          <p class="cc-chart-legend"><span class="cc-sw" style="background:#047857"></span><span>รังสี 65°N / CO<sub>2</sub></span><span class="cc-sw" style="background:#b45309"></span><span>จุดปัจจุบัน / ΔT</span><span class="cc-sw cc-sw-dash"></span><span>ค่าอ้างอิง 480 W/m²</span></p>
           <canvas id="ccChartMilankovitch" class="cc-chart-canvas" role="img" aria-label="กราฟมิลานโควิตช์และภูเขาไฟ"></canvas>
         </article>
         <article class="cc-chart-card">
           <h2>อัตราขยายวงจรป้อนกลับภูมิอากาศ</h2>
-          <p>สีฟ้า = ต้าน/เย็นลง • สีแดง = เสริม/อุ่นขึ้น (W/(m²·K))</p>
+          <div class="cc-chart-formula" data-latex="\Delta T = \frac{\Delta F}{-\Sigma\lambda}\quad (\mathrm{W/m}^2\cdot\mathrm{K})">ΔT = ΔF / (−Σλ) W/(m²·K)</div>
+          <p class="cc-chart-legend"><span class="cc-sw" style="background:#0284c7"></span><span>ต้าน/เย็นลง (λ &lt; 0)</span><span class="cc-sw" style="background:#dc2626"></span><span>เสริม/อุ่นขึ้น (λ &gt; 0)</span><span class="cc-sw" style="background:#d97706"></span><span>ผลรวม Σλ</span></p>
           <canvas id="ccChartFeedbacks" class="cc-chart-canvas" role="img" aria-label="กราฟวงจรป้อนกลับภูมิอากาศ"></canvas>
         </article>
         <article class="cc-chart-card">
           <h2>คาดการณ์อุณหภูมิ SSP ค.ศ. 1850–2100</h2>
-          <p>เปรียบเทียบ SSP1-1.9, SSP2-4.5, SSP3-7.0 และ SSP5-8.5</p>
+          <div class="cc-chart-formula" data-latex="\Delta T(t) = T(t) - T_{1850\text{–}1900}">ΔT(t) = T(t) − T<sub>1850–1900</sub></div>
+          <p class="cc-chart-legend"><span class="cc-sw" style="background:#10b981"></span><span>SSP1-1.9</span><span class="cc-sw" style="background:#3b82f6"></span><span>SSP2-4.5</span><span class="cc-sw" style="background:#f59e0b"></span><span>SSP3-7.0</span><span class="cc-sw" style="background:#ef4444"></span><span>SSP5-8.5</span><span class="cc-sw cc-sw-dash" style="border-top-color:#a855f7"></span><span>กำหนดเอง</span></p>
           <canvas id="ccChartSSP" class="cc-chart-canvas" role="img" aria-label="กราฟฉากทัศน์ SSP"></canvas>
         </article>
       </div>
@@ -562,7 +566,7 @@
     <p style="font-size:0.86rem;line-height:1.6;">ห้องทดลองนี้สรุปหลักการสมดุลพลังงานโลก 100 หน่วย ปรากฏการณ์เรือนกระจก วัฏจักรมิลานโควิตช์ ปัจจัยธรณีธรรมชาติ วงจรป้อนกลับ และฉากทัศน์อนาคต</p>
     <ul style="font-size:0.84rem;line-height:1.65;">
       <li><strong>สมดุล 100 หน่วย:</strong> สะท้อนรวม 30 (อากาศ 6 + เมฆ 20 + ผิว 4) ดูดกลืนรวม 70 (อากาศ 19 + ผิว 51)</li>
-      <li><strong>มิลานโควิตช์:</strong> ความรี (100,000 ปี), แกนเอียง (41,000 ปี), การส่ายแกน (26,000 ปี ชี้ดาวเหนือ vs ดาวเวกา)</li>
+      <li><strong>มิลานโควิตช์:</strong> ความรี (100,000 ปี), แกนเอียง (41,000 ปี), การส่ายแกนโลก (~25,800 ปี ชี้ดาวเหนือ vs ดาวเวกา) และการส่ายเชิงภูมิอากาศ (~21,700 ปี กำหนดคาบความเข้มรังสี 65°N)</li>
       <li><strong>จุดมืดดวงอาทิตย์ &amp; บรรพภูมิอากาศ:</strong> วัฏจักร 11 ปี (Maunder Minimum) และหลักฐานตัวแทน 3 ชนิด ได้แก่ แกนน้ำแข็ง 800,000 ปี, วงปีไม้ และปะการัง/ฟอรามินิเฟอรา</li>
       <li><strong>วงจรป้อนกลับ:</strong> น้ำแข็ง–อัลบีโด, ไอน้ำ และเพอร์มาฟรอสต์คายมีเทน (CH₄) พร้อมฉากทัศน์ SSP &amp; ระดับน้ำทะเลอ่าวไทย</li>
       <li><strong>ระดับน้ำทะเล:</strong> น้ำแข็งลอยน้ำในทะเลละลายเพิ่มระดับน้ำโดยตรง = 0.0 mm ตามหลักอาร์คิมิดีส</li>
@@ -574,7 +578,7 @@
 
   <script type="module">
     import { initAuroraSidebar, toggleColorMode } from './share/aurora-sidebar.js?v=13';
-    import { initClimateApp } from './js/app.js?v=45';
+    import { initClimateApp } from './js/app.js?v=46';
     initClimateApp({ initAuroraSidebar, toggleColorMode });
   </script>
 </body>

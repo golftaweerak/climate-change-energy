@@ -10,11 +10,150 @@ import {
   computeSolarCycleState,
   computeIceCore800KyrSeries,
   computePaleoProxyState
-} from '../core/physics-milankovitch.js?v=45';
-import { getCleanLabelColors, flushCleanLabels, drawCleanLabel, getSoftCloudStamp } from './backdrop.js?v=45';
+} from '../core/physics-milankovitch.js?v=46';
+import { getCleanLabelColors, flushCleanLabels, drawCleanLabel, getSoftCloudStamp } from './backdrop.js?v=46';
 import { renderRealWorldGlobe } from '../../share/realworld/globe-engine.js?v=13';
 import { drawWorldBasemap, clipToProjectionSphere, isPointOnWorldLand } from '../../share/realworld/cartography-engine.js?v=13';
 import { StreamlineField2D } from '../../share/realworld/flow-streamlines.js?v=13';
+import { drawDeepSpaceBackdrop2D, drawSun2D, drawTexturedPlanet2D } from '../../share/realworld/astro-canvas-2d.js?v=13';
+import { createEarthDayNightMaterial } from '../../share/realworld/solar-system-atlas.js?v=13';
+import { createOrbitRibbon3D, updateOrbitRibbon3D } from '../../share/realworld/trajectory-ribbons-3d.js?v=13';
+import * as THREE from '../../share/vendor/three.module.min.js';
+import { getSharedWebGLRenderer, setSharedRendererSize, DIORAMA_TONE_MAPPING, DIORAMA_TONE_EXPOSURE, onWebGLContextChange, isWebGLContextLost } from '../../share/realworld/diorama-core.js?v=13';
+
+let milankovitch3D = null;
+const _milUpVec = new THREE.Vector3(0, 1, 0);
+const _milAxisVec = new THREE.Vector3();
+const _milProjTmp = new THREE.Vector3();
+const ORBIT_SEGMENTS = 96;
+const PREC_SEGMENTS = 48;
+const orbitPtsCache = Array.from({ length: ORBIT_SEGMENTS + 1 }, () => ({ x: 0, y: 0, z: 0 }));
+const refPtsCache = Array.from({ length: ORBIT_SEGMENTS + 1 }, () => ({ x: 0, y: 0, z: 0 }));
+const precPtsCache = Array.from({ length: PREC_SEGMENTS + 1 }, () => ({ x: 0, y: 0, z: 0 }));
+
+export function disposeMilankovitch3D() {
+  if (!milankovitch3D) return;
+  try {
+    milankovitch3D.scene.traverse((obj) => {
+      if (obj.geometry?.dispose) obj.geometry.dispose();
+      if (obj.material) {
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        mats.forEach((m) => { if (m?.dispose) m.dispose(); });
+      }
+    });
+  } catch { /* ignore */ }
+  milankovitch3D = null;
+}
+onWebGLContextChange?.(() => {
+  if (isWebGLContextLost?.()) disposeMilankovitch3D();
+});
+
+function ensureMilankovitch3D(onReady) {
+  if (milankovitch3D) return milankovitch3D;
+  const renderer = getSharedWebGLRenderer?.();
+  if (!renderer) return null;
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(36, 16 / 9, 0.1, 40);
+
+  const sunGroup = new THREE.Group();
+  // View-space GLSL limb-darkened Sun photosphere (100% radially symmetric, zero UV pole smudge!)
+  const sunCoreMat = new THREE.ShaderMaterial({
+    uniforms: {},
+    vertexShader: /* glsl */ `
+      varying vec3 vNormalW;
+      varying vec3 vPosW;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vPosW = wp.xyz;
+        vNormalW = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      varying vec3 vNormalW;
+      varying vec3 vPosW;
+      void main() {
+        vec3 N = normalize(vNormalW);
+        vec3 V = normalize(cameraPosition - vPosW);
+        float mu = max(dot(N, V), 0.0);
+        float limb = pow(mu, 0.48);
+        vec3 edgeCol = vec3(0.95, 0.52, 0.06);
+        vec3 midCol = vec3(1.0, 0.86, 0.24);
+        vec3 coreCol = vec3(1.0, 0.99, 0.90);
+        vec3 col = mix(edgeCol, midCol, smoothstep(0.0, 0.65, limb));
+        col = mix(col, coreCol, smoothstep(0.55, 1.0, limb));
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `
+  });
+  const sunCore = new THREE.Mesh(
+    new THREE.SphereGeometry(0.18, 28, 24),
+    sunCoreMat
+  );
+  // Soft feathered radial solar corona Sprite (ZERO hard-edged outer sphere!)
+  const coronaTex = (() => {
+    if (typeof document === 'undefined') return null;
+    const c = document.createElement('canvas');
+    c.width = 128; c.height = 128;
+    const o = c.getContext('2d');
+    const g = o.createRadialGradient(64, 64, 12, 64, 64, 64);
+    g.addColorStop(0.0, 'rgba(254, 240, 138, 0.92)');
+    g.addColorStop(0.28, 'rgba(251, 191, 36, 0.52)');
+    g.addColorStop(0.62, 'rgba(234, 88, 12, 0.16)');
+    g.addColorStop(1.0, 'rgba(234, 88, 12, 0.0)');
+    o.fillStyle = g;
+    o.fillRect(0, 0, 128, 128);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  })();
+  const sunHalo = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: coronaTex,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    })
+  );
+  sunHalo.scale.set(1.18, 1.18, 1);
+  sunGroup.add(sunCore, sunHalo);
+  scene.add(sunGroup);
+
+  const orbitRibbon = createOrbitRibbon3D(THREE, { maxPoints: ORBIT_SEGMENTS + 1, width: 0.036, color: 0x38bdf8, opacity: 0.90, closed: true });
+  const refRibbon = createOrbitRibbon3D(THREE, { maxPoints: ORBIT_SEGMENTS + 1, width: 0.018, color: 0x94a3b8, opacity: 0.42, closed: true });
+  const precRibbon = createOrbitRibbon3D(THREE, { maxPoints: PREC_SEGMENTS + 1, width: 0.024, color: 0xfbbf24, opacity: 0.78, closed: true });
+  scene.add(orbitRibbon, refRibbon, precRibbon);
+
+  const earthPivot = new THREE.Group();
+  const earthMat = createEarthDayNightMaterial(THREE, { onReady, isDark: true });
+  const earthMesh = new THREE.Mesh(new THREE.SphereGeometry(0.19, 32, 24), earthMat);
+  const axisGeo = new THREE.BufferGeometry().setFromPoints([
+    new THREE.Vector3(0, -0.44, 0),
+    new THREE.Vector3(0, 0.44, 0)
+  ]);
+  const axisMesh = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.012, 0.012, 0.88, 10),
+    new THREE.MeshBasicMaterial({ color: 0xfbbf24 })
+  );
+  const nArrow = new THREE.Mesh(
+    new THREE.ConeGeometry(0.032, 0.09, 10),
+    new THREE.MeshBasicMaterial({ color: 0xfef08a })
+  );
+  nArrow.position.set(0, 0.46, 0);
+  earthPivot.add(earthMesh, axisMesh, nArrow);
+  axisGeo.dispose();
+  scene.add(earthPivot);
+
+  const periDot = new THREE.Mesh(new THREE.SphereGeometry(0.036, 12, 12), new THREE.MeshBasicMaterial({ color: 0xf59e0b }));
+  const aphDot = new THREE.Mesh(new THREE.SphereGeometry(0.036, 12, 12), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+  scene.add(periDot, aphDot);
+
+  milankovitch3D = {
+    scene, camera, sunGroup, orbitRibbon, refRibbon, precRibbon,
+    earthPivot, earthMesh, earthMat, periDot, aphDot
+  };
+  return milankovitch3D;
+}
 
 const tectonicFlowField = new StreamlineField2D(900, 5);
 const AERO_N = 48;
@@ -40,10 +179,13 @@ function project3D(pt, cx, cy, yawRad, pitchRad, scale) {
 }
 
 function render2AMilankovitch(ctx, stageRect, state, camera, timeSec, opts) {
-  const isDark = opts.isDark !== false;
-  const pal = getCleanLabelColors(isDark);
+  const printWhite = Boolean(opts.printWhite);
+  const spaceDark = !printWhite;
+  const pal = getCleanLabelColors(spaceDark);
   const mil = computeMilankovitchState(state);
   const { x, y, w, h } = stageRect;
+  const canvasW = opts.canvasW || (x + w);
+  const canvasH = opts.canvasH || (y + h);
   const narrow = w < 600;
   const cx = Math.max(x + 24 + w * 0.46, x + w * 0.50);
   const cy = y + h * 0.49;
@@ -51,69 +193,19 @@ function render2AMilankovitch(ctx, stageRect, state, camera, timeSec, opts) {
   const yaw = ((camera.yawDeg || 28) * Math.PI) / 180;
   const pitch = ((camera.pitchDeg || 30) * Math.PI) / 180;
 
+  // Deep-Space Observatory backdrop in BOTH Dark & Light modes (pure white only for printWhite export)
+  drawDeepSpaceBackdrop2D(ctx, canvasW, canvasH, { printWhite, starCount: 95, nebula: true });
+
   // Exaggerate visual eccentricity slightly so students clearly see 0.005 vs 0.058
   const visE = Math.min(0.42, mil.eccentricity * 6.5);
   const a = 1.15;
   const b = a * Math.sqrt(1 - visE * visE);
   const cFocus = a * visE;
 
-  // Orbit ellipse
-  ctx.save();
-  ctx.strokeStyle = isDark ? 'rgba(56, 189, 248, 0.62)' : 'rgba(2, 132, 199, 0.65)';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  for (let i = 0; i <= 96; i += 1) {
-    const th = (i / 96) * Math.PI * 2;
-    const p = project3D({ x: Math.cos(th) * a, y: 0, z: Math.sin(th) * b }, cx, cy, yaw, pitch, scale);
-    if (i === 0) ctx.moveTo(p.sx, p.sy);
-    else ctx.lineTo(p.sx, p.sy);
-  }
-  ctx.stroke();
-
-  // Reference circular dashed orbit for comparison
-  ctx.strokeStyle = isDark ? 'rgba(148, 163, 184, 0.42)' : 'rgba(71, 85, 105, 0.42)';
-  ctx.setLineDash([5, 5]);
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  for (let i = 0; i <= 72; i += 1) {
-    const th = (i / 72) * Math.PI * 2;
-    const p = project3D({ x: Math.cos(th) * a, y: 0, z: Math.sin(th) * a }, cx, cy, yaw, pitch, scale);
-    if (i === 0) ctx.moveTo(p.sx, p.sy);
-    else ctx.lineTo(p.sx, p.sy);
-  }
-  ctx.stroke();
-  ctx.restore();
-
-  // Sun at one focus (+cFocus, 0, 0)
-  const sunP = project3D({ x: cFocus, y: 0, z: 0 }, cx, cy, yaw, pitch, scale);
-  const sunR = narrow ? 15 : 20;
-  ctx.save();
-  const sGlow = ctx.createRadialGradient(sunP.sx, sunP.sy, 4, sunP.sx, sunP.sy, sunR * 2.4);
-  sGlow.addColorStop(0, 'rgba(254, 240, 138, 0.96)');
-  sGlow.addColorStop(0.45, 'rgba(245, 158, 11, 0.45)');
-  sGlow.addColorStop(1, 'rgba(245, 158, 11, 0)');
-  ctx.fillStyle = sGlow;
-  ctx.beginPath();
-  ctx.arc(sunP.sx, sunP.sy, sunR * 2.4, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#fbbf24';
-  ctx.beginPath();
-  ctx.arc(sunP.sx, sunP.sy, sunR, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-
-  // Perihelion & Aphelion points
-  const periP = project3D({ x: a, y: 0, z: 0 }, cx, cy, yaw, pitch, scale);
-  const aphP = project3D({ x: -a, y: 0, z: 0 }, cx, cy, yaw, pitch, scale);
-
   // Hold paused Earth at fixed perihelion (orbAngle = 0) so precession visibly tilts North Pole toward/away from Sun!
   const orbAngle = state.playing ? (timeSec * 0.55) % (Math.PI * 2) : 0;
   const ex = Math.cos(orbAngle) * a;
   const ez = Math.sin(orbAngle) * b;
-  const earthP = project3D({ x: ex, y: 0, z: ez }, cx, cy, yaw, pitch, scale);
-  const earthR = narrow ? 12 : 16;
-
-  // Axis tilt & precession cone
   const tiltRad = (mil.obliquityDeg * Math.PI) / 180;
   const precRad = (mil.precessionDeg * Math.PI) / 180;
   const axisVec = {
@@ -122,118 +214,202 @@ function render2AMilankovitch(ctx, stageRect, state, camera, timeSec, opts) {
     z: Math.sin(tiltRad) * Math.sin(precRad)
   };
   const axisLen = 0.52;
+
+  const sunP = project3D({ x: cFocus, y: 0, z: 0 }, cx, cy, yaw, pitch, scale);
+  const periP = project3D({ x: a, y: 0, z: 0 }, cx, cy, yaw, pitch, scale);
+  const aphP = project3D({ x: -a, y: 0, z: 0 }, cx, cy, yaw, pitch, scale);
+  const earthP = project3D({ x: ex, y: 0, z: ez }, cx, cy, yaw, pitch, scale);
   const nPole = project3D({ x: ex + axisVec.x * axisLen, y: axisVec.y * axisLen, z: ez + axisVec.z * axisLen }, cx, cy, yaw, pitch, scale);
-  const sPole = project3D({ x: ex - axisVec.x * axisLen, y: -axisVec.y * axisLen, z: ez - axisVec.z * axisLen }, cx, cy, yaw, pitch, scale);
 
-  // Precession circle halo above Earth's north pole
-  ctx.save();
-  ctx.strokeStyle = isDark ? 'rgba(251, 191, 36, 0.58)' : 'rgba(217, 119, 6, 0.65)';
-  ctx.setLineDash([3, 3]);
-  ctx.lineWidth = 1.2;
-  ctx.beginPath();
-  for (let i = 0; i <= 48; i += 1) {
-    const phi = (i / 48) * Math.PI * 2;
-    const p = project3D({
-      x: ex + Math.sin(tiltRad) * Math.cos(phi) * axisLen,
-      y: Math.cos(tiltRad) * axisLen,
-      z: ez + Math.sin(tiltRad) * Math.sin(phi) * axisLen
-    }, cx, cy, yaw, pitch, scale);
-    if (i === 0) ctx.moveTo(p.sx, p.sy);
-    else ctx.lineTo(p.sx, p.sy);
+  const canUseWebGL = !opts.preferDiagram2D && !printWhite && !isWebGLContextLost?.();
+  const m3d = canUseWebGL ? ensureMilankovitch3D(opts.onAssetReady) : null;
+  let rendered3D = false;
+
+  if (m3d) {
+    try {
+      const dist = 3.85 / Math.max(0.65, Math.min(1.8, camera.zoom || 1));
+      m3d.camera.aspect = Math.max(0.5, w / Math.max(1, h));
+      m3d.camera.position.set(
+        dist * Math.cos(pitch) * Math.sin(yaw),
+        dist * Math.sin(pitch),
+        dist * Math.cos(pitch) * Math.cos(yaw)
+      );
+      m3d.camera.lookAt(0, 0, 0);
+      m3d.camera.updateProjectionMatrix();
+
+      m3d.sunGroup.position.set(cFocus, 0, 0);
+      m3d.periDot.position.set(a, 0, 0);
+      m3d.aphDot.position.set(-a, 0, 0);
+
+      for (let i = 0; i <= ORBIT_SEGMENTS; i += 1) {
+        const th = (i / ORBIT_SEGMENTS) * Math.PI * 2;
+        orbitPtsCache[i].x = Math.cos(th) * a;
+        orbitPtsCache[i].y = 0;
+        orbitPtsCache[i].z = Math.sin(th) * b;
+        refPtsCache[i].x = Math.cos(th) * a;
+        refPtsCache[i].y = 0;
+        refPtsCache[i].z = Math.sin(th) * a;
+      }
+      for (let i = 0; i <= PREC_SEGMENTS; i += 1) {
+        const phi = (i / PREC_SEGMENTS) * Math.PI * 2;
+        precPtsCache[i].x = ex + Math.sin(tiltRad) * Math.cos(phi) * axisLen;
+        precPtsCache[i].y = Math.cos(tiltRad) * axisLen;
+        precPtsCache[i].z = ez + Math.sin(tiltRad) * Math.sin(phi) * axisLen;
+      }
+      updateOrbitRibbon3D(m3d.orbitRibbon, orbitPtsCache, { cameraPos: m3d.camera.position, width: 0.036, color: 0x38bdf8, opacity: 0.90, closed: true });
+      updateOrbitRibbon3D(m3d.refRibbon, refPtsCache, { cameraPos: m3d.camera.position, width: 0.018, color: 0x94a3b8, opacity: 0.42, closed: true });
+      updateOrbitRibbon3D(m3d.precRibbon, precPtsCache, { cameraPos: m3d.camera.position, width: 0.024, color: 0xfbbf24, opacity: 0.80, closed: true });
+
+      m3d.earthPivot.position.set(ex, 0, ez);
+      m3d.earthPivot.rotation.set(0, 0, 0);
+      _milAxisVec.set(axisVec.x, axisVec.y, axisVec.z).normalize();
+      m3d.earthPivot.quaternion.setFromUnitVectors(_milUpVec, _milAxisVec);
+      m3d.earthMesh.rotation.y = state.playing ? (timeSec * 0.65) : 1.7;
+
+      const sdx = cFocus - ex;
+      const sdz = -ez;
+      const sdLen = Math.hypot(sdx, sdz) || 1;
+      if (m3d.earthMat?.uniforms?.uSunDir) {
+        m3d.earthMat.uniforms.uSunDir.value.set(sdx / sdLen, 0, sdz / sdLen);
+      }
+
+      const renderer = getSharedWebGLRenderer();
+      const prevTM = renderer.toneMapping;
+      const prevExp = renderer.toneMappingExposure;
+      try {
+        setSharedRendererSize(w, h, opts.dpr || 1);
+        renderer.setClearColor(0x000000, 0);
+        renderer.toneMapping = DIORAMA_TONE_MAPPING;
+        renderer.toneMappingExposure = DIORAMA_TONE_EXPOSURE;
+        renderer.render(m3d.scene, m3d.camera);
+        ctx.drawImage(renderer.domElement, x, y, w, h);
+        rendered3D = true;
+      } finally {
+        renderer.toneMapping = prevTM;
+        renderer.toneMappingExposure = prevExp;
+      }
+    } catch {
+      rendered3D = false;
+    }
   }
-  ctx.stroke();
-  ctx.restore();
 
-  // Earth body: Real-World WebGL2 Blue-Marble globe (graceful 2D circle fallback in Node)
-  const dirToSun = { x: sunP.sx - earthP.sx, y: sunP.sy - earthP.sy };
-  const sunAng = Math.atan2(dirToSun.y, dirToSun.x);
-  const sunLen3 = Math.hypot(cFocus - ex, -ez) || 1;
-  const globeR = narrow ? 18 : 26;
-  const padRect = { x: earthP.sx - globeR * 2.1, y: earthP.sy - globeR * 2.1, w: globeR * 4.2, h: globeR * 4.2 };
-  // Exact camera-space projection of axisVec so 3D globe tilt matches yellow spin axis at ALL precession angles
-  const cyaw = Math.cos(yaw);
-  const syaw = Math.sin(yaw);
-  const cp = Math.cos(pitch);
-  const sp = Math.sin(pitch);
-  const ax1 = axisVec.x * cyaw + axisVec.z * syaw;
-  const az1 = -axisVec.x * syaw + axisVec.z * cyaw;
-  const ay2 = axisVec.y * cp - az1 * sp;
-  const az2 = axisVec.y * sp + az1 * cp;
-  const globeSignedTiltDeg = Math.atan2(ax1, ay2) * (180 / Math.PI);
-  const globePitchDeg = Math.asin(Math.max(-0.92, Math.min(0.92, az2))) * (180 / Math.PI);
-  const rawSunX = (cFocus - ex) / sunLen3;
-  const rawSunY = 0;
-  const rawSunZ = -ez / sunLen3;
-  const sx1 = rawSunX * cyaw + rawSunZ * syaw;
-  const sz1 = -rawSunX * syaw + rawSunZ * cyaw;
-  const sy2 = rawSunY * cp - sz1 * sp;
-  const sz2 = rawSunY * sp + sz1 * cp;
-  const sMag = Math.hypot(sx1, sy2, sz2) || 1;
-
-  const rw = opts.preferDiagram2D ? { rendered: false } : renderRealWorldGlobe(ctx, padRect, {
-    cx: earthP.sx,
-    cy: earthP.sy,
-    radiusPx: globeR,
-    yawDeg: (state.playing ? (timeSec * 24) : 100) % 360,
-    pitchDeg: globePitchDeg,
-    signedTiltDeg: globeSignedTiltDeg,
-    axialTiltDeg: mil.obliquityDeg,
-    sunDir: [sx1 / sMag, sy2 / sMag, sz2 / sMag],
-    ambient: isDark ? 0.22 : 0.34,
-    showClouds: true,
-    cloudOpacity: 0.42,
-    showLatRings: false,
-    showSpinAxis: true,
-    isDark,
-    dpr: opts.dpr || 1,
-    timeSec
-  });
-  if (!rw.rendered) {
+  if (!rendered3D) {
+    // Pure 2D Deep-Space Observatory fallback (also used for ?embed=1 & printWhite export)
     ctx.save();
-    ctx.fillStyle = isDark ? '#0f172a' : '#334155';
+    ctx.strokeStyle = printWhite ? 'rgba(2, 132, 199, 0.72)' : 'rgba(56, 189, 248, 0.78)';
+    ctx.lineWidth = 2.6;
     ctx.beginPath();
-    ctx.arc(earthP.sx, earthP.sy, earthR, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#0ea5e9';
+    for (let i = 0; i <= 96; i += 1) {
+      const th = (i / 96) * Math.PI * 2;
+      const p = project3D({ x: Math.cos(th) * a, y: 0, z: Math.sin(th) * b }, cx, cy, yaw, pitch, scale);
+      if (i === 0) ctx.moveTo(p.sx, p.sy);
+      else ctx.lineTo(p.sx, p.sy);
+    }
+    ctx.stroke();
+
+    ctx.strokeStyle = printWhite ? 'rgba(71, 85, 105, 0.42)' : 'rgba(148, 163, 184, 0.42)';
+    ctx.setLineDash([5, 5]);
+    ctx.lineWidth = 1.1;
     ctx.beginPath();
-    ctx.arc(earthP.sx, earthP.sy, earthR, sunAng - Math.PI / 2, sunAng + Math.PI / 2);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = isDark ? '#38bdf8' : '#0284c7';
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.arc(earthP.sx, earthP.sy, earthR, 0, Math.PI * 2);
+    for (let i = 0; i <= 72; i += 1) {
+      const th = (i / 72) * Math.PI * 2;
+      const p = project3D({ x: Math.cos(th) * a, y: 0, z: Math.sin(th) * a }, cx, cy, yaw, pitch, scale);
+      if (i === 0) ctx.moveTo(p.sx, p.sy);
+      else ctx.lineTo(p.sx, p.sy);
+    }
     ctx.stroke();
     ctx.restore();
+
+    // Sun via shared astro-canvas-2d kit
+    drawSun2D(ctx, sunP.sx, sunP.sy, narrow ? 15 : 20, { printWhite });
+
+    // Precession circle halo above Earth's north pole
+    ctx.save();
+    ctx.strokeStyle = printWhite ? 'rgba(217, 119, 6, 0.75)' : 'rgba(251, 191, 36, 0.68)';
+    ctx.setLineDash([3, 3]);
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    for (let i = 0; i <= 48; i += 1) {
+      const phi = (i / 48) * Math.PI * 2;
+      const p = project3D({
+        x: ex + Math.sin(tiltRad) * Math.cos(phi) * axisLen,
+        y: Math.cos(tiltRad) * axisLen,
+        z: ez + Math.sin(tiltRad) * Math.sin(phi) * axisLen
+      }, cx, cy, yaw, pitch, scale);
+      if (i === 0) ctx.moveTo(p.sx, p.sy);
+      else ctx.lineTo(p.sx, p.sy);
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    // Earth axis line
+    const sPole = project3D({ x: ex - axisVec.x * axisLen, y: -axisVec.y * axisLen, z: ez - axisVec.z * axisLen }, cx, cy, yaw, pitch, scale);
+    ctx.save();
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(sPole.sx, sPole.sy);
+    ctx.lineTo(nPole.sx, nPole.sy);
+    ctx.stroke();
+    ctx.restore();
+
+    const rawSunX = (cFocus - ex) / Math.hypot(cFocus - ex, -ez || 1e-6);
+    const rawSunZ = -ez / Math.hypot(cFocus - ex, -ez || 1e-6);
+    const cyaw = Math.cos(yaw), syaw = Math.sin(yaw);
+    const cp = Math.cos(pitch), sp = Math.sin(pitch);
+    const sx1 = rawSunX * cyaw + rawSunZ * syaw;
+    const sz1 = -rawSunX * syaw + rawSunZ * cyaw;
+    const sy2 = -sz1 * sp;
+    const sz2 = sz1 * cp;
+    drawTexturedPlanet2D(ctx, {
+      bodyId: 'earth',
+      x: earthP.sx,
+      y: earthP.sy,
+      r: narrow ? 16 : 22,
+      sunAngleRad: Math.atan2(-sy2, sx1),
+      axialTiltRad: Math.atan2(axisVec.x * cyaw + axisVec.z * syaw, axisVec.y * cp - (-axisVec.x * syaw + axisVec.z * cyaw) * sp),
+      spinRad: state.playing ? timeSec * 0.65 : 1.7,
+      showNightLights: !printWhite,
+      printWhite,
+      onReady: opts.onAssetReady
+    });
+
+    ctx.fillStyle = '#f59e0b';
+    ctx.beginPath(); ctx.arc(periP.sx, periP.sy, 3.2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath(); ctx.arc(aphP.sx, aphP.sy, 3.2, 0, Math.PI * 2); ctx.fill();
   }
 
-  // Earth tilted axis line (Polaris vs Vega precession indicator)
-  ctx.save();
-  ctx.strokeStyle = '#fbbf24';
-  ctx.lineWidth = 2.2;
-  ctx.beginPath();
-  ctx.moveTo(sPole.sx, sPole.sy);
-  ctx.lineTo(nPole.sx, nPole.sy);
-  ctx.stroke();
-  ctx.restore();
-
-  // Small anchor dots for perihelion/aphelion
-  ctx.fillStyle = '#f59e0b';
-  ctx.beginPath(); ctx.arc(periP.sx, periP.sy, 3, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#38bdf8';
-  ctx.beginPath(); ctx.arc(aphP.sx, aphP.sy, 3, 0, Math.PI * 2); ctx.fill();
-
   const showSec = state.layers?.showSecondaryLabels !== false;
-  const queue = [
-    { text: `ใกล้สุด ${mil.perihelionAU} AU`, sx: periP.sx + 26, sy: periP.sy + 48, priority: 1, opts: { fontSize: narrow ? 10 : 11, align: 'left', tier: 'primary' } },
-    { text: `ไกลสุด ${mil.aphelionAU} AU`, sx: aphP.sx, sy: aphP.sy + 20, priority: 1, opts: { fontSize: narrow ? 10 : 11, tier: 'primary' } },
-    { text: `ชี้${mil.poleStarTh}`, sx: nPole.sx, sy: nPole.sy - 14, priority: 1, opts: { fontSize: narrow ? 10.5 : 11.5, tier: 'primary' } },
-    { text: `65°N ฤดูร้อน: ${mil.insolation65N} W/m² (${mil.deltaInsolation65N >= 0 ? '+' : ''}${mil.deltaInsolation65N})`, sx: x + w * 0.5, sy: y + h - 18, priority: 1, opts: { fontSize: narrow ? 10 : 12, tier: 'primary' } }
-  ];
+  const queue = [];
+  if (rendered3D && m3d) {
+    const projCam = (wx, wy, wz) => {
+      _milProjTmp.set(wx, wy, wz).project(m3d.camera);
+      return {
+        sx: x + (_milProjTmp.x * 0.5 + 0.5) * w,
+        sy: y + (-_milProjTmp.y * 0.5 + 0.5) * h
+      };
+    };
+    const pPeri3 = projCam(a, 0, 0);
+    const pAph3 = projCam(-a, 0, 0);
+    const pNorth3 = projCam(ex + axisVec.x * axisLen, axisVec.y * axisLen, ez + axisVec.z * axisLen);
+    queue.push(
+      { text: `ใกล้สุด ${mil.perihelionAU} AU`, sx: pPeri3.sx, sy: pPeri3.sy + (narrow ? 42 : 52), priority: 1, opts: { fontSize: narrow ? 10 : 11, tier: 'primary' } },
+      { text: `ไกลสุด ${mil.aphelionAU} AU`, sx: pAph3.sx, sy: pAph3.sy + 24, priority: 1, opts: { fontSize: narrow ? 10 : 11, tier: 'primary' } },
+      { text: `ชี้${mil.poleStarTh}`, sx: pNorth3.sx, sy: pNorth3.sy - 20, priority: 1, opts: { fontSize: narrow ? 10.5 : 11.5, tier: 'primary' } }
+    );
+  } else {
+    queue.push(
+      { text: `ใกล้สุด ${mil.perihelionAU} AU`, sx: periP.sx + 48, sy: periP.sy + 68, priority: 1, opts: { fontSize: narrow ? 10 : 11, align: 'left', tier: 'primary' } },
+      { text: `ไกลสุด ${mil.aphelionAU} AU`, sx: aphP.sx, sy: aphP.sy + 20, priority: 1, opts: { fontSize: narrow ? 10 : 11, tier: 'primary' } },
+      { text: `ชี้${mil.poleStarTh}`, sx: nPole.sx, sy: nPole.sy - 16, priority: 1, opts: { fontSize: narrow ? 10.5 : 11.5, tier: 'primary' } }
+    );
+  }
+  queue.push({ text: `65°N ฤดูร้อน: ${mil.insolation65N} W/m² (${mil.deltaInsolation65N >= 0 ? '+' : ''}${mil.deltaInsolation65N}) • คาบส่ายภูมิอากาศ 21.7 kyr`, sx: x + w * 0.5, sy: y + h - 18, priority: 1, opts: { fontSize: narrow ? 9.5 : 11.5, tier: 'primary' } });
   if (showSec && !narrow) {
     queue.push({ text: 'วงกลมเทียบ (e = 0)', sx: aphP.sx + 20, sy: aphP.sy - 28, priority: 2, opts: { fontSize: 10, tier: 'secondary' } });
   }
-  flushCleanLabels(ctx, queue, { minX: x + 10, maxX: x + w - 10, minY: y + 6, maxY: y + h - 6 }, { isDark, palette: pal, minGap: 6, dropSecondary: narrow });
+  flushCleanLabels(ctx, queue, { minX: x + 10, maxX: x + w - 10, minY: y + 6, maxY: y + h - 6 }, { isDark: spaceDark, palette: pal, minGap: 6, dropSecondary: narrow });
   return { mil, droppedLabels: 0, pillRects: 0 };
 }
 

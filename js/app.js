@@ -5,16 +5,18 @@
  * Contextual Sidebar Controls & Offline PWA Registration.
  */
 
-import { computeEnergyBudget } from './core/physics-energy-budget.js?v=45';
-import { computeScenarioAtYear } from './core/physics-scenarios-slr.js?v=45';
-import { QUICK_SCENARIOS, GLOSSARY_TERMS, getActiveParamSubview, computeDynamicMechanismSummary } from './core/scenarios.js?v=45';
-import { LAB_MISSIONS, evaluateMission, canUnlockMissionSolve } from './core/missions.js?v=45';
-import { drawStaticBackdrop, getDefaultLayerVisibility } from './render/backdrop.js?v=45';
-import { renderMode1Radiation } from './render/mode1-energy-budget.js?v=45';
-import { renderMode2Milankovitch } from './render/mode2-milankovitch.js?v=45';
-import { renderMode3Feedbacks } from './render/mode3-feedbacks.js?v=45';
-import { renderMode4ScenariosSlr } from './render/mode4-scenarios-slr.js?v=45';
-import { renderLiveCharts } from './render/charts.js?v=45';
+import { computeEnergyBudget } from './core/physics-energy-budget.js?v=46';
+import { computeScenarioAtYear } from './core/physics-scenarios-slr.js?v=46';
+import { QUICK_SCENARIOS, GLOSSARY_TERMS, getActiveParamSubview, computeDynamicMechanismSummary } from './core/scenarios.js?v=46';
+import { LAB_MISSIONS, evaluateMission, canUnlockMissionSolve } from './core/missions.js?v=46';
+import { drawStaticBackdrop, getDefaultLayerVisibility } from './render/backdrop.js?v=46';
+import { renderMode1Radiation } from './render/mode1-energy-budget.js?v=46';
+import { renderMode2Milankovitch, disposeMilankovitch3D } from './render/mode2-milankovitch.js?v=46';
+import { renderMode3Feedbacks } from './render/mode3-feedbacks.js?v=46';
+import { renderMode4ScenariosSlr } from './render/mode4-scenarios-slr.js?v=46';
+import { renderLiveCharts } from './render/charts.js?v=46';
+import { syncRangeSliderFills } from '../share/aurora-sidebar.js?v=13';
+import { renderOfflineStaticMath, renderOfflineMixedHtml, renderOfflineTexToHtml } from '../share/math-core.js?v=13';
 import { loadGeoData } from '../share/realworld/cartography-engine.js?v=13';
 import { disposeGlobeEngine } from '../share/realworld/globe-engine.js?v=13';
 import { disposeClimateDioramaEngine } from '../share/realworld/climate-diorama-engine.js?v=13';
@@ -286,7 +288,17 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
     return cachedMetrics;
   }
 
-  function drawFrame() {
+  let assetRepaintPending = false;
+  const scheduleAssetRepaint = () => {
+    if (assetRepaintPending) return;
+    assetRepaintPending = true;
+    requestAnimationFrame(() => {
+      assetRepaintPending = false;
+      drawFrame();
+    });
+  };
+
+  function drawFrame(extraOpts = {}) {
     if (!canvas || !ctx || state.activeMode === 'charts') return;
     const isOrbit = (state.activeMode === 'mode2' && state.mode2SubView === '2A')
       || (state.activeMode === 'mode3' && state.mode3SubView === '3A')
@@ -300,7 +312,8 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
       canvas.height = th;
     }
     ctx.setTransform(m.dpr, 0, 0, m.dpr, 0, 0);
-    drawStaticBackdrop(ctx, m.width, m.height, m.isDark, m.dpr);
+    const printWhite = Boolean(extraOpts.printWhite);
+    drawStaticBackdrop(ctx, m.width, m.height, printWhite ? false : m.isDark, m.dpr);
 
     const stageRect = {
       x: 0,
@@ -312,7 +325,18 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
     const urlViewCc = (new URLSearchParams(window.location.search || '').get('view') || '').toLowerCase();
     const preferDiagram2D = document.documentElement.classList.contains('gg-embed-mode') && urlViewCc !== '3d';
     const hudAvoidRects = measureStageHudAvoidRects(canvas);
-    const opts = { isDark: m.isDark, dpr: m.dpr, dtSec: state.playing ? lastDtSec : 0, camera3d, preferDiagram2D, avoidRects: hudAvoidRects };
+    const opts = {
+      isDark: printWhite ? false : m.isDark,
+      dpr: m.dpr,
+      dtSec: state.playing ? lastDtSec : 0,
+      camera3d,
+      preferDiagram2D,
+      avoidRects: hudAvoidRects,
+      canvasW: m.width,
+      canvasH: m.height,
+      printWhite,
+      onAssetReady: scheduleAssetRepaint
+    };
 
     let res = { droppedLabels: 0, pillRects: 0 };
     if (state.activeMode === 'mode1') {
@@ -407,8 +431,13 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
     if (!activeMissionId) {
       const wasVisible = !missionHud.hidden;
       missionHud.hidden = true;
-      if (mechBar) mechBar.hidden = false;
+      if (mechBar) mechBar.hidden = state.activeMode === 'charts';
       if (wasVisible) invalidateMetrics();
+      return;
+    }
+    if (state.activeMode === 'charts') {
+      missionHud.hidden = true;
+      if (mechBar) mechBar.hidden = true;
       return;
     }
     const wasHidden = missionHud.hidden;
@@ -618,6 +647,7 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
         + sld('landIceMeltPct', 'น้ำแข็งบก', 0, 100, 5, state.landIceMeltPct, `${state.landIceMeltPct}%`);
     }
     quickBar.innerHTML = html;
+    syncRangeSliderFills(quickBar);
     quickBar.querySelectorAll('input[data-ccq-key]').forEach((inp) => {
       const k = inp.getAttribute('data-ccq-key');
       inp.addEventListener('input', () => {
@@ -768,6 +798,7 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
     });
     syncDependentSliderStates();
     syncAdvancedIndicators();
+    syncRangeSliderFills(document);
     if (!opts.skipQuick && (quickBarOpen || (window.innerWidth < 1100 && window.innerHeight > 540)) && !quickBar?.contains(document.activeElement)) {
       renderQuickControls();
     }
@@ -1032,10 +1063,15 @@ export function initClimateApp({ initAuroraSidebar, toggleColorMode }) {
     drawCurrent();
   });
 
-  // Mechanism bar collapse toggle
+  // Mechanism bar collapse toggle (strict 2-way mutual exclusion with Mission HUD)
   document.getElementById('ccMechToggleBtn')?.addEventListener('click', (e) => {
     const body = document.getElementById('ccMechBody');
     const hide = !body.hidden;
+    if (!hide && activeMissionId) {
+      activeMissionId = null;
+      if (missionHud) missionHud.hidden = true;
+      invalidateMetrics();
+    }
     body.hidden = hide;
     e.currentTarget.textContent = hide ? 'ขยาย' : 'ย่อ';
     e.currentTarget.setAttribute('aria-expanded', String(!hide));
@@ -1230,7 +1266,10 @@ window.addEventListener('pagehide', () => {
     activeTermBtn = trigger;
     termOpenedByHover = fromHover;
     trigger.setAttribute('aria-expanded', 'true');
-    termPop.innerHTML = `<strong>${entry.term} — ${entry.titleTh}</strong><p>${entry.descTh}</p>`;
+    const formulaHtml = entry.formulaLatex
+      ? `<div class="cc-term-formula">${renderOfflineTexToHtml(entry.formulaLatex, false)}</div>`
+      : '';
+    termPop.innerHTML = `<strong>${entry.term} — ${entry.titleTh}</strong><p>${renderOfflineMixedHtml(entry.descTh)}</p>${formulaHtml}`;
     termPop.hidden = false;
     const tr = trigger.getBoundingClientRect();
     const vw = window.innerWidth || 360;
@@ -1348,6 +1387,8 @@ window.addEventListener('pagehide', () => {
   });
   ccBridge.notifyReady(state.activeMode);
   // Initial render
+  renderOfflineStaticMath(document);
+  window.addEventListener('pagehide', () => disposeMilankovitch3D());
   document.body.classList.toggle('cc-stage-view', state.activeMode !== 'charts');
   syncShowAllParams(false);
   renderSubViewBar();
@@ -1360,4 +1401,10 @@ window.addEventListener('pagehide', () => {
   window.addEventListener('gg-fonts-ready', () => drawCurrent(), { once: true });
 
   window.__ccBudgetSnapshot = () => computeEnergyBudget(state);
+  window.__ccExportDiagramPng = () => {
+    drawFrame({ printWhite: true });
+    const url = canvas ? canvas.toDataURL('image/png') : '';
+    drawFrame({ printWhite: false });
+    return url;
+  };
 }

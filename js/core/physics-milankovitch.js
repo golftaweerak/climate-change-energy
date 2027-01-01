@@ -19,11 +19,14 @@ function round3(v) {
   return Math.round(v * 1000) / 1000;
 }
 
+export const AXIAL_PRECESSION_KYR = 25.8;
+export const CLIMATIC_PRECESSION_KYR = 21.7;
+
 /**
  * Computes Milankovitch orbital forcing parameters and 65°N summer insolation anomaly.
  * - Eccentricity e ∈ [0.005, 0.058] (natural 100 kyr cycle; present ≈ 0.0167)
  * - Obliquity ε ∈ [0°, 30°] (natural 41 kyr cycle 22.1°–24.5°; present ≈ 23.44°)
- * - Precession ω ∈ [0°, 360°] (26 kyr cycle; 0° = Polaris, 180° = Vega)
+ * - Precession ω ∈ [0°, 360°] (axial precession ~25.8 kyr; climatic precession ~21.7 kyr governs 65°N insolation; 0° = Polaris, 180° = Vega)
  */
 export function computeMilankovitchState(raw = {}) {
   const eccentricity = clamp(Number(raw.eccentricity ?? 0.0167), 0.005, 0.058);
@@ -97,7 +100,7 @@ export function computeMilankovitchSeries(steps = 100) {
     const kyr = (i / steps) * 100;
     const e = 0.028 + 0.022 * Math.cos((2 * Math.PI * kyr) / 100);
     const eps = 23.3 + 1.2 * Math.cos((2 * Math.PI * kyr) / 41);
-    const prec = ((kyr / 26) * 360) % 360;
+    const prec = ((kyr / CLIMATIC_PRECESSION_KYR) * 360) % 360;
     const st = computeMilankovitchState({ eccentricity: e, obliquityDeg: eps, precessionDeg: prec });
     out.push({ kyr: round1(kyr), insolation65N: st.insolation65N, e: st.eccentricity, eps: st.obliquityDeg });
   }

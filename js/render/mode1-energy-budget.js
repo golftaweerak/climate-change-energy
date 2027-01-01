@@ -3,8 +3,8 @@
  * Strictly ZERO ctx.roundRect calls on the stage canvas (Textbook-Clean Zero Pill-Badge Rule).
  */
 
-import { computeEnergyBudget, computeEnergySankeyLayout } from '../core/physics-energy-budget.js?v=45';
-import { getCleanLabelColors, flushCleanLabels, drawCleanLabel, drawSoftFbmCloud, drawFbmTerrainStrip } from './backdrop.js?v=45';
+import { computeEnergyBudget, computeEnergySankeyLayout } from '../core/physics-energy-budget.js?v=46';
+import { getCleanLabelColors, flushCleanLabels, drawCleanLabel, drawSoftFbmCloud, drawFbmTerrainStrip } from './backdrop.js?v=46';
 
 const PHOTON_COUNT = 64;
 const photonPhase = new Float32Array(PHOTON_COUNT);
@@ -149,7 +149,7 @@ function render1ASankey(ctx, stageRect, state, timeSec, opts) {
 
   // Draw main incoming SW trunk (Sun -> Atmosphere top -> splits)
   const swColor = isDark ? 'rgba(245, 158, 11, 0.85)' : 'rgba(217, 119, 6, 0.88)';
-  const refColor = isDark ? 'rgba(253, 224, 71, 0.82)' : 'rgba(202, 138, 4, 0.86)';
+  const refColor = isDark ? 'rgba(253, 224, 71, 0.82)' : 'rgba(161, 98, 7, 0.92)';
   const lwColor = isDark ? 'rgba(239, 68, 68, 0.86)' : 'rgba(220, 38, 38, 0.86)';
   const backColor = isDark ? 'rgba(249, 115, 22, 0.80)' : 'rgba(234, 88, 12, 0.82)';
 

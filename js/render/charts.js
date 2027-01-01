@@ -2,7 +2,7 @@
  * Live Analytical Charts Renderer (4 Cards with Dashed Reference Baselines)
  */
 
-import { computeEnergyBudget, BASELINE_PARAMS } from '../core/physics-energy-budget.js?v=45';
+import { computeEnergyBudget, BASELINE_PARAMS } from '../core/physics-energy-budget.js?v=46';
 import {
   computeMilankovitchState,
   computeMilankovitchSeries,
@@ -10,9 +10,9 @@ import {
   computeVolcanoSeries,
   computeIceCore800KyrSeries,
   computePaleoProxyState
-} from '../core/physics-milankovitch.js?v=45';
-import { computeFeedbackSystem } from '../core/physics-feedbacks.js?v=45';
-import { computeScenarioSeries, computeScenarioAtYear, SSP_PROFILES } from '../core/physics-scenarios-slr.js?v=45';
+} from '../core/physics-milankovitch.js?v=46';
+import { computeFeedbackSystem } from '../core/physics-feedbacks.js?v=46';
+import { computeScenarioSeries, computeScenarioAtYear, SSP_PROFILES } from '../core/physics-scenarios-slr.js?v=46';
 
 function prepCanvas(canvas, isDark) {
   if (!canvas) return null;
@@ -53,7 +53,7 @@ function drawBudgetChart(canvas, state, isDark) {
   const pw = w - pad.l - pad.r;
   const ph = h - pad.t - pad.b;
   const peak = Math.max(92, ...items.map((it) => Math.max(it.v, it.b)));
-  const maxV = Math.ceil((peak * 1.10) / 20) * 20;
+  const maxV = Math.ceil((peak * 1.14) / 20) * 20;
   ctx.font = '500 10px Sarabun, sans-serif';
   ctx.strokeStyle = grid;
   for (let v = 0; v <= maxV; v += 20) {
@@ -335,7 +335,7 @@ function drawSSPChart(canvas, state, isDark) {
   ctx.font = '500 10px Sarabun, sans-serif';
   ctx.strokeStyle = grid;
   for (let t = 0; t <= 5; t += 1) {
-    const gy = pad.t + ph - (t / 5) * ph;
+    const gy = pad.t + ph - (t / 5.6) * ph;
     ctx.beginPath(); ctx.moveTo(pad.l, gy); ctx.lineTo(w - pad.r, gy); ctx.stroke();
     ctx.fillStyle = muted; ctx.textAlign = 'right'; ctx.fillText(`+${t}°C`, pad.l - 6, gy + 3);
   }
@@ -354,7 +354,7 @@ function drawSSPChart(canvas, state, isDark) {
     ctx.beginPath();
     series.forEach((pt, i) => {
       const px = pad.l + ((pt.year - 1850) / 250) * pw;
-      const py = pad.t + ph - (Math.min(5, pt.deltaTC) / 5) * ph;
+      const py = pad.t + ph - (Math.min(5.6, pt.deltaTC) / 5.6) * ph;
       if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
     });
     ctx.stroke();
@@ -377,7 +377,7 @@ function drawSSPChart(canvas, state, isDark) {
         forestSinkPct: state.forestSinkPct
       });
       const px = pad.l + ((pt.year - 1850) / 250) * pw;
-      const py = pad.t + ph - (Math.min(5, pt.deltaTC) / 5) * ph;
+      const py = pad.t + ph - (Math.min(5.6, pt.deltaTC) / 5.6) * ph;
       if (!started) { ctx.moveTo(px, py); started = true; } else ctx.lineTo(px, py);
     }
     ctx.stroke();
@@ -392,7 +392,7 @@ function drawSSPChart(canvas, state, isDark) {
     forestSinkPct: state.forestSinkPct
   });
   const cx = pad.l + ((Math.max(1850, Math.min(2100, state.year)) - 1850) / 250) * pw;
-  const cy = pad.t + ph - (Math.min(5, Math.max(0, curPt.deltaTC)) / 5) * ph;
+  const cy = pad.t + ph - (Math.min(5.6, Math.max(0, curPt.deltaTC)) / 5.6) * ph;
   const curCol = state.scenarioId === 'custom' ? '#a855f7' : (SSP_PROFILES[state.scenarioId]?.color || '#fbbf24');
   ctx.save();
   ctx.strokeStyle = isDark ? 'rgba(226,232,240,0.45)' : 'rgba(15,23,42,0.35)';
