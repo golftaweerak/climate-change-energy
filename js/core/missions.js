@@ -3,10 +3,10 @@
  * Pure ES Module (zero DOM/Canvas imports).
  */
 
-import { computeEnergyBudget } from './physics-energy-budget.js?v=48';
-import { computeMilankovitchState, computeVolcanoImpact } from './physics-milankovitch.js?v=48';
-import { computeFeedbackSystem, computeCloudRadiativeEffect } from './physics-feedbacks.js?v=48';
-import { computeScenarioAtYear, computeSeaLevelRise } from './physics-scenarios-slr.js?v=48';
+import { computeEnergyBudget } from './physics-energy-budget.js?v=49';
+import { computeMilankovitchState, computeVolcanoImpact } from './physics-milankovitch.js?v=49';
+import { computeFeedbackSystem, computeCloudRadiativeEffect } from './physics-feedbacks.js?v=49';
+import { computeScenarioAtYear, computeSeaLevelRise } from './physics-scenarios-slr.js?v=49';
 
 export function canUnlockMissionSolve({ attempts = 0, hintViewed = false } = {}) {
   return Boolean(Number(attempts) >= 1 || hintViewed);
