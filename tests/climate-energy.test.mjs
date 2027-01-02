@@ -325,7 +325,7 @@ test('Hygiene: Zero-Emoji, Zero roundRect, Zero stale ?v=1..5, Real-World Engine
   }
 
   const sw = fs.readFileSync(path.join(LAB_ROOT, 'sw.js'), 'utf8');
-  assert.match(sw, /climate-change-energy-v46/);
+  assert.match(sw, /climate-change-energy-v47/);
   for (const asset of [
     'share/vendor/three.module.min.js',
     'share/vendor/d3-geo.min.js',
@@ -477,7 +477,7 @@ test('Wave 3: Mode 2A uses astro-canvas-2d Deep-Space backdrop, NASA Earth & 3D 
 
 test('Wave 3: SW v46 hardens offline Response.error() and defers large assets', () => {
   const sw = fs.readFileSync(path.join(LAB_ROOT, 'sw.js'), 'utf8');
-  assert.ok(sw.includes('climate-change-energy-v46'));
+  assert.ok(sw.includes('climate-change-energy-v47'));
   assert.ok(sw.includes('astro-canvas-2d.js'));
   assert.ok(sw.includes('solar-system-atlas.js'));
   assert.ok(sw.includes('trajectory-ribbons-3d.js'));
