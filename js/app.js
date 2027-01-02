@@ -5,16 +5,16 @@
  * Contextual Sidebar Controls & Offline PWA Registration.
  */
 
-import { computeEnergyBudget } from './core/physics-energy-budget.js?v=50';
-import { computeScenarioAtYear } from './core/physics-scenarios-slr.js?v=50';
-import { QUICK_SCENARIOS, GLOSSARY_TERMS, getActiveParamSubview, computeDynamicMechanismSummary } from './core/scenarios.js?v=50';
-import { LAB_MISSIONS, evaluateMission, canUnlockMissionSolve } from './core/missions.js?v=50';
-import { drawStaticBackdrop, getDefaultLayerVisibility } from './render/backdrop.js?v=50';
-import { renderMode1Radiation } from './render/mode1-energy-budget.js?v=50';
-import { renderMode2Milankovitch, disposeMilankovitch3D } from './render/mode2-milankovitch.js?v=50';
-import { renderMode3Feedbacks } from './render/mode3-feedbacks.js?v=50';
-import { renderMode4ScenariosSlr } from './render/mode4-scenarios-slr.js?v=50';
-import { renderLiveCharts } from './render/charts.js?v=50';
+import { computeEnergyBudget } from './core/physics-energy-budget.js?v=51';
+import { computeScenarioAtYear } from './core/physics-scenarios-slr.js?v=51';
+import { QUICK_SCENARIOS, GLOSSARY_TERMS, getActiveParamSubview, computeDynamicMechanismSummary } from './core/scenarios.js?v=51';
+import { LAB_MISSIONS, evaluateMission, canUnlockMissionSolve } from './core/missions.js?v=51';
+import { drawStaticBackdrop, getDefaultLayerVisibility } from './render/backdrop.js?v=51';
+import { renderMode1Radiation } from './render/mode1-energy-budget.js?v=51';
+import { renderMode2Milankovitch, disposeMilankovitch3D } from './render/mode2-milankovitch.js?v=51';
+import { renderMode3Feedbacks } from './render/mode3-feedbacks.js?v=51';
+import { renderMode4ScenariosSlr } from './render/mode4-scenarios-slr.js?v=51';
+import { renderLiveCharts } from './render/charts.js?v=51';
 import { syncRangeSliderFills } from '../share/aurora-sidebar.js?v=13';
 import { renderOfflineStaticMath, renderOfflineMixedHtml, renderOfflineTexToHtml } from '../share/math-core.js?v=13';
 import { loadGeoData } from '../share/realworld/cartography-engine.js?v=13';

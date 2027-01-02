@@ -2,7 +2,7 @@
  * Live Analytical Charts Renderer (4 Cards with Dashed Reference Baselines)
  */
 
-import { computeEnergyBudget, BASELINE_PARAMS } from '../core/physics-energy-budget.js?v=50';
+import { computeEnergyBudget, BASELINE_PARAMS } from '../core/physics-energy-budget.js?v=51';
 import {
   computeMilankovitchState,
   computeMilankovitchSeries,
@@ -10,9 +10,9 @@ import {
   computeVolcanoSeries,
   computeIceCore800KyrSeries,
   computePaleoProxyState
-} from '../core/physics-milankovitch.js?v=50';
-import { computeFeedbackSystem } from '../core/physics-feedbacks.js?v=50';
-import { computeScenarioSeries, computeScenarioAtYear, SSP_PROFILES } from '../core/physics-scenarios-slr.js?v=50';
+} from '../core/physics-milankovitch.js?v=51';
+import { computeFeedbackSystem } from '../core/physics-feedbacks.js?v=51';
+import { computeScenarioSeries, computeScenarioAtYear, SSP_PROFILES } from '../core/physics-scenarios-slr.js?v=51';
 
 function prepCanvas(canvas, isDark) {
   if (!canvas) return null;
